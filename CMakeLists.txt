@@ -65,15 +65,22 @@ include(HelperMacros)
 include(HelperFunctions)
 
 #=============================================================================
-# Use ccache as compiler launcher
+# Use compiler cache (ccache or buildcache) as compiler launcher
 #=============================================================================
 
-# Configure CCache if available
-find_program(CACHE_PROG ccache)
-if(CACHE_PROG)
-message(STATUS "Building with ccache: ${CACHE_PROG}")
-	set_property(GLOBAL PROPERTY RULE_LAUNCH_COMPILE ${CACHE_PROG})
-	set_property(GLOBAL PROPERTY RULE_LAUNCH_LINK ${CACHE_PROG})
+option(USE_COMPILER_CACHE "Enable compiler cache (ccache or buildcache)" OFF)
+if(USE_COMPILER_CACHE)
+	find_program(CACHE_PROG ccache)
+	if(NOT CACHE_PROG)
+		find_program(CACHE_PROG buildcache)
+	endif()
+	if(CACHE_PROG)
+		message(STATUS "Building with compiler cache: ${CACHE_PROG}")
+		set(CMAKE_C_COMPILER_LAUNCHER   ${CACHE_PROG})
+		set(CMAKE_CXX_COMPILER_LAUNCHER ${CACHE_PROG})
+	else()
+		message(STATUS "No compiler cache found (ccache/buildcache); building without")
+	endif()
 endif()
 
 #=============================================================================
@@ -139,6 +146,8 @@ set(DEFAULT_V4L2                        OFF)
 set(DEFAULT_AUDIO                       ON)
 set(DEFAULT_X11                         OFF)
 set(DEFAULT_XCB                         OFF)
+set(DEFAULT_WAYLAND                     OFF)
+set(DEFAULT_GAMESCOPE                   OFF)
 
 # Input
 set(DEFAULT_BOBLIGHT_SERVER             ON)
@@ -251,6 +260,8 @@ elseif ("${PLATFORM}" MATCHES "^amlogic")
 		set(DEFAULT_CEC         OFF)
 	endif()
 elseif ("${PLATFORM}" MATCHES "^x11")
+	set(DEFAULT_WAYLAND    ON)
+	set(DEFAULT_GAMESCOPE  ON)
 	set(DEFAULT_X11        ON)
 	set(DEFAULT_XCB        ON)
 	if("${PLATFORM}" MATCHES "-dev$")
@@ -401,6 +412,12 @@ message(STATUS "ENABLE_X11 = ${ENABLE_X11}")
 
 option(ENABLE_XCB "Enable the XCB grabber" ${DEFAULT_XCB})
 message(STATUS "ENABLE_XCB = ${ENABLE_XCB}")
+
+option(ENABLE_WAYLAND "Enable the Wayland grabber (xdg-desktop-portal)" ${DEFAULT_WAYLAND})
+message(STATUS "ENABLE_WAYLAND = ${ENABLE_WAYLAND}")
+
+option(ENABLE_GAMESCOPE "Enable the Gamescope grabber (direct PipeWire, no portal)" ${DEFAULT_GAMESCOPE})
+message(STATUS "ENABLE_GAMESCOPE = ${ENABLE_GAMESCOPE}")
 
 option(ENABLE_AUDIO "Enable the AUDIO grabber" ${DEFAULT_AUDIO})
 message(STATUS "ENABLE_AUDIO = ${ENABLE_AUDIO}")

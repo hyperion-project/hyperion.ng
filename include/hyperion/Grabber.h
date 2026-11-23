@@ -5,7 +5,6 @@
 #include <QObject>
 #include <QSize>
 #include <QJsonArray>
-#include <QLoggingCategory>
 
 #include <utils/ColorRgb.h>
 #include <utils/Image.h>
@@ -18,24 +17,7 @@
 
 #include <events/EventEnum.h>
 
-Q_DECLARE_LOGGING_CATEGORY(grabber_screen_capture);
-Q_DECLARE_LOGGING_CATEGORY(grabber_screen_capture_failed);
-Q_DECLARE_LOGGING_CATEGORY(grabber_screen_flow);
-Q_DECLARE_LOGGING_CATEGORY(grabber_screen_properties);
-Q_DECLARE_LOGGING_CATEGORY(grabber_screen_benchmark);
-
-Q_DECLARE_LOGGING_CATEGORY(grabber_video_capture);
-Q_DECLARE_LOGGING_CATEGORY(grabber_video_capture_failed);
-Q_DECLARE_LOGGING_CATEGORY(grabber_video_capture_failed);
-Q_DECLARE_LOGGING_CATEGORY(grabber_video_flow);
-Q_DECLARE_LOGGING_CATEGORY(grabber_video_properties);
-Q_DECLARE_LOGGING_CATEGORY(grabber_video_benchmark);
-
-Q_DECLARE_LOGGING_CATEGORY(grabber_audio_capture);
-Q_DECLARE_LOGGING_CATEGORY(grabber_audio_capture_failed);
-Q_DECLARE_LOGGING_CATEGORY(grabber_audio_flow);
-Q_DECLARE_LOGGING_CATEGORY(grabber_audio_properties);
-Q_DECLARE_LOGGING_CATEGORY(grabber_audio_benchmark);
+#include <grabber/GrabberTrace.h>
 
 ///
 /// @brief The Grabber class is responsible to apply image resizes (with or without ImageResampler)
@@ -139,6 +121,14 @@ public:
 	int getPixelDecimation() const { return _pixelDecimation; }
 
 	QString getGrabberName() const { return _grabberName; }
+
+	///
+	/// @brief Determine whether the grabber converts the captured image via the ImageResampler.
+	///        Such grabbers determine the size of the image themselves (it depends on the capture
+	///        resolution and the pixel decimation), i.e. the image should not be pre-sized to the
+	///        configured capture size.
+	///
+	bool isUsingImageResampler() const { return _useImageResampler; }
 
 	///
 	/// @brief Determine if the grabber is available.

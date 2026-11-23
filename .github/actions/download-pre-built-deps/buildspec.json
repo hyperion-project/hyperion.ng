@@ -1,95 +1,90 @@
 {
-  "version": "2025-11-01",
+  "version": "2026-10-30",
   "baseUrl": "https://github.com/hyperion-project/hyperion-deps/releases/download",
   "hashes": {
     "debian_bookworm": {
       "amd64": {
         "qt_version": "6.4.2",
-        "debug": "06c425db6251dcd6109bc07bcb2aa1cfeb19139676651552b2ebaf28a33c854b",
-        "release": "22fdfa2338b18883fb047954c895fdaae094ff5ff309da22cf9317912d425d8a"
+        "debug": "d7d27bb7758d72cce9f03e337bfa2c7aaaef65fc94c0e7fdca3f8ae88ebc4814",
+        "release": "ff41130d595cdec23a51efa5d36737afbc9e776d0bbaa5222afd0ef0c75ff378"
       },
       "arm64": {
         "qt_version": "6.4.2",
-        "debug": "51b4e1f2bdb426f517e9fb620c1b4fb199a59f999009dd096ca1a5a3c75438fd",
-        "release": "393bbc164584842ee463256f13a1cd49388d3d2ee29f00f667ac0c51339d0890"
+        "debug": "1613db08916b4ceea50a4fa060315197e356a8752df817f074c13d54e08edc86",
+        "release": "ebb79bc109e39e8197eb1c859654bf6da1c5b053eb905b9a2bd8a95e0d2caae8"
       },
       "armv6": {
         "qt_version": "6.4.2",
-        "debug": "6666953af031134e64c2a1e3424a34c356c7bfc67deee1f3b71474cb4c0ea71b",
-        "release": "db3c3163fb478377e3510f9d6b30bbbfab4af5439b35b8e78bdd7997002f4357"
+        "debug": "8961da76930c30832c4662e44e7bd975c62b958797f819810258eb2ad46e0273",
+        "release": "77a9c9544ef46428cc3ca77cdb88725e01cf590b7be5c0dbb7f97d51431e40a2"
       },
       "armv7": {
         "qt_version": "6.4.2",
-        "debug": "21011415966aa71a70ef5f4b6c4f9c8fbe6657bbe1270981e6bafe0bfe176644",
-        "release": "864d173d7d5777852402eef92263f3dcf6628fc640ded86c415ea38d8b451197"
+        "debug": "96da7e829cbcb93a083add67d1b5d67ca7c616f62e2e3195a73b13944ca07091",
+        "release": "94f0254432bc16f07c6a2ae568f0ad69de52d12b432b5f24d7705f18beafa3c1"
       }
     },
-    "debian_bullseye": {
+    "debian_forky": {
       "amd64": {
-        "qt_version": "6.4.2",
-        "debug": "f0bc24c51b535152416fe3e0e26380f52398014d14b545d7405165aab57cf4c7",
-        "release": "7f77f48490b15998c5e0bd521f5171ff2e84da48f8a64a352e326d6251bca326"
+        "qt_version": "6.11.2",
+        "debug": "12f2fb8b4c7cbed9fd53d1e2bb4b8d1c8cb70c1f2f06af9d710cae10bbe86519",
+        "release": "8d6e76eff466b328578906d68f29b9be00da93e010d8ebb58b5de4c86bb9114c"
       },
       "arm64": {
-        "qt_version": "6.4.2",
-        "debug": "fedf553b11146ffb78b21edf9a4c2baa4a7762c8ff48a1dbd17df8eb68dcac07",
-        "release": "1da73a58405df370e93a63e1e543edd77e4c17a36b9a418160e681023767663e"
-      },
-      "armv6": {
-        "qt_version": "5.15.2",
-        "debug": "ded600345ddf13a720dea9526851c3c9a0c3c6f2d8a09562522c68359172f087",
-        "release": "154ef53cceb244a38017ebfb93df8648759d6fa136fcc1f1ed56b3e52e1b2e11"
+        "qt_version": "6.11.2",
+        "debug": "3cdd429d96212a409645480966ff54584c0acf5c8fc193fdccda58e20f288c38",
+        "release": "c0aef61be88f2b196f6d51ff922de1d0f414b0f6707bfec7dbf8303ce3c069f0"
       },
       "armv7": {
-        "qt_version": "6.4.2",
-        "debug": "d718231973b00d074c180efa9c8e67e889de13e285c9cc4636b2438a6c2cbce5",
-        "release": "2aa94250e99f348202d87bfb668053b503ed1a0bb96430b27764080506c89367"
+        "qt_version": "6.11.2",
+        "debug": "56e2763af5c5686479660fad4f41deae76d3c2b62ca36deaca913583ed429c0c",
+        "release": "e7c073bbcd9fd17e3b758170b84c6530b1adfd53057330fb30714a2fea0ca984"
       }
     },
     "debian_trixie": {
       "amd64": {
         "qt_version": "6.8.2",
-        "debug": "6c7a63ff73ab6ec215d18a3aa1a61d75adc70d38f8b8cf31bbb7552d64848ce3",
-        "release": "a0546be2ce99d482ecce7e9bd72444784717f841ab9678049337fc0ff4f3fc67"
+        "debug": "77174251581ee964e09b4d02953b52b680d8098fd03f2b9b01ed5155bf099c74",
+        "release": "8fb996b70c45db6a7909d5d204281734bb37f153a5eb7fc1ad8791a466949ac4"
       },
       "arm64": {
         "qt_version": "6.8.2",
-        "debug": "b82a0e8a12ae5171a9e2d410558d9d2ea41b1347abb9584b401cf0afcf3a816d",
-        "release": "a05ae0959a59bf2f6027a3e6df57c66e5cd0ff4b528cbc8fea62fda12949719d"
+        "debug": "ecef94d6b2b6929797136ffa55158544d75ac9b30b6bad131b1723da769ca1be",
+        "release": "3bc2d23c2fc045fead6b27f56dd1c5478821aa0e3a74341777d1e1c6ceeb380f"
       },
       "armv6": {
         "qt_version": "6.8.2",
-        "debug": "7dacde55ac25973658e94eb873529800812a534113d3bc2e65af14f781b7cceb",
-        "release": "9aec7657d52171259bc50319c2079a34136b1f96a4cf23892cb14d016121cde3"
+        "debug": "b09032ea0a11d4444203a0f77343a603adc45daf9ebd4b9378a6e83e41745241",
+        "release": "bb0b66d572a7442d26b1bcd8f3693aa4bc31dd27f3ad508e041db86522ffae38"
       },
       "armv7": {
         "qt_version": "6.8.2",
-        "debug": "6f0df0bb7671a38746f0af1897b1c306c51c34d94f453beba912430c7e63234a",
-        "release": "349e2bcba3b2361840f03110807489b25e5b1de186483a713ae990f825358736"
+        "debug": "3c5f767a32254c6e28c16083ec2ab036636936c42eee076a06d2323b46aae81d",
+        "release": "1243e134d96067c299dda197a7cd84751274add9a3bb0ee5383ea73b351be87a"
       }
     },
     "macos": {
       "arm64": {
-        "qt_version": "6.9.3",
-        "debug": "9b4566c573535edeb02fbf76925d8a0c6881b29b32ae85ef1af6dfd7ada1fa39",
-        "release": "76923c8d06f2aa7519367a85a117bfd58183848a9368d3c244b248f8691b4d81"
+        "qt_version": "6.12.0",
+        "debug": "d38b5c756fe343aa4d76d2f6ae928321748b0ae5fc29e43a8d0b9bbc63c93fc0",
+        "release": "2007afe4f0555f14a56d4f492cee9f47d5449f838bf13ba05349e042b5698825"
       },
       "x64": {
-        "qt_version": "6.9.3",
-        "debug": "6ae7fec1f607577a004f29125cad6c2d0877dc88b1589509625bfa139c8d7e2b",
-        "release": "d8eaf0cb1694e3b0ee0608fe2d70351e7aa6c43074a373573d6411c93daf4b98"
+        "qt_version": "6.12.0",
+        "debug": "e64df44d02585481f82de43fb10c57be574c16ae216c830a3db3cf6bfa898f0b",
+        "release": "a425cbbcb1fcc4e367159d386d06b18b9c5c9285fc456bb6f3a239c19ea97484"
       }
     },
     "windows": {
       "arm64": {
-        "qt_version": "6.9.3",
-        "release": "100d981764e5cd761bba0edf25dc46a0975be5f56766d34a5fbdb66053929a91",
-        "relwithdebinfo": "d7c51b3f8d1903e7babb379e1b30210ffbcd3a7b18bbafbc5d7b8030653dfee6"
+        "qt_version": "6.10.3",
+        "release": "bf2ab4d44d8f01ac32bec2840d7c76ad51294343072086c022267562179f1a90",
+        "relwithdebinfo": "8927a99e52484a7ba5cbd415d13e114006db5f8afe5835f6cc99d6159b92e9bc"
       },
       "x64": {
-        "qt_version": "6.9.3",
-        "release": "9925c722758f09b7174b3a861a754c100a03e55f9fae132bd4c428d9744ca2f3",
-        "relwithdebinfo": "7b693d95f221dd678c70660f41f1f9cf27b146b1ab6f5732096c6641b5b8a5bf"
+        "qt_version": "6.10.3",
+        "release": "9d5957c8c67f084c9946fc1fedc3e07265b37d59e352fdd31098718b13d80c56",
+        "relwithdebinfo": "6669e931b986766c22505633b0d60a1eb83097b0c9c5c6584135c6a8a3b33346"
       }
     }
   }
