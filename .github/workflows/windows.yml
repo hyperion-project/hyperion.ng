@@ -122,16 +122,14 @@ jobs:
         shell: cmd
         run: |
            cmake --preset windows-${{ env.BUILD_TYPE }} -DUSE_PRE_BUILT_DEPS=ON
-           cmake --build --preset windows-${{ env.BUILD_TYPE }}
-        env:
-          BUILD_TYPE: ${{ inputs.event_name == 'pull_request' && 'relwithdebinfo' || 'release' }}
-
-      - name: 📦 Package
-        shell: cmd
-        run: |
            cmake --build --preset windows-${{ env.BUILD_TYPE }} --target package
         env:
           BUILD_TYPE: ${{ inputs.event_name == 'pull_request' && 'relwithdebinfo' || 'release' }}
+
+      - name: 🧪 Test
+        uses: ./.github/actions/test-package
+        with:
+          packages_dir: build
 
       - name: 📦 Upload
         if: ${{ inputs.publish || inputs.event_name == 'pull_request' }}

@@ -79,6 +79,11 @@ jobs:
         env:
           BUILD_TYPE: ${{ inputs.event_name == 'pull_request' && 'debug' || 'release' }}
 
+      - name: 🧪 Test
+        uses: ./.github/actions/test-package
+        with:
+          packages_dir: build
+
       - name: 📦 Upload
         if: ${{ inputs.publish || inputs.event_name == 'pull_request' }}
         uses: actions/upload-artifact@v7

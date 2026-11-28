@@ -1,4 +1,4 @@
-# Downloads the pre-built dependencies described in PreBuiltPresets.json and sets PRE_BUILT_DEPS_DIR
+# Downloads the pre-built dependencies described in PreBuiltSpecs.json and sets PRE_BUILT_DEPS_DIR
 # to the extracted directory. If anything goes wrong, PRE_BUILT_DEPS_DIR stays empty (-> full build).
 include_guard(GLOBAL)
 
@@ -42,6 +42,17 @@ if(_arch MATCHES "^(x86_64|amd64)$")
 	else()
 		set(_arch "amd64")
 	endif()
+endif()
+
+if(_arch MATCHES "^armv")
+    set(_bits 4)
+else()
+    set(_bits 8)
+endif()
+
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL _bits)
+    message(WARNING "Toolchain is ${CMAKE_SIZEOF_VOID_P}-byte but ${_arch} needs ${_bits}-byte.")
+    return()
 endif()
 
 file(READ "${CMAKE_SOURCE_DIR}/PreBuiltSpecs.json" _deps)
