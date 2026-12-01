@@ -65,7 +65,7 @@ jobs:
 
       - name: ⚡ Setup ccache
         if: ${{ matrix.language == 'cpp' }}
-        uses: hendrikmuhs/ccache-action@v1.2.24
+        uses: hendrikmuhs/ccache-action@v1.2.26
         with:
           key: ${{ runner.os }}-codeql-ccache-${{ github.ref }}
           restore-keys: |
