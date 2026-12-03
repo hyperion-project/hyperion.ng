@@ -224,6 +224,7 @@ QImage grabDesktop(int x, int y, int width, int height)
 		if (BitBlt(memoryDc, 0, 0, width, height, screenDc, x, y, SRCCOPY))
 		{
 			// Detach from the DIB memory, which is released below
+			GdiFlush();
 			result = QImage(static_cast<const uchar*>(bits), width, height, width * 4, QImage::Format_RGB32).copy();
 		}
 		SelectObject(memoryDc, previous);
