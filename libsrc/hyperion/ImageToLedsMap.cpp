@@ -18,10 +18,10 @@ enum class LedEdge
 ///
 /// Derives the edge of a LED from the position of its area.
 /// The edge with the smaller distance to the area determines the result. If both distances are equal
-/// (e.g. corner LEDs), the longer side of the area (in pixels) is used. If that is not decisive either,
-/// the LED is treated as undetermined.
+/// (e.g. corner LEDs), the edge cannot be told reliably, as the area shape reflects the scan depth
+/// and not the edge direction. Such LEDs are treated as undetermined.
 ///
-LedEdge classifyLedEdge(const Led& led, int width, int height)
+LedEdge classifyLedEdge(const Led& led)
 {
 	constexpr double epsilon = 1e-6;
 
@@ -37,17 +37,6 @@ LedEdge classifyLedEdge(const Led& led, int width, int height)
 		return LedEdge::Vertical;
 	}
 
-	const double areaWidth  = (led.maxX_frac - led.minX_frac) * width;
-	const double areaHeight = (led.maxY_frac - led.minY_frac) * height;
-
-	if (areaWidth > areaHeight + epsilon)
-	{
-		return LedEdge::Horizontal;
-	}
-	if (areaHeight > areaWidth + epsilon)
-	{
-		return LedEdge::Vertical;
-	}
 	return LedEdge::Undetermined;
 }
 
@@ -109,7 +98,7 @@ ImageToLedsMap::ImageToLedsMap(
 		LedEdge edge = LedEdge::Undetermined;
 		if (_keepAxisMapping)
 		{
-			edge = classifyLedEdge(led, _width, _height);
+			edge = classifyLedEdge(led);
 		}
 		const bool remapX = !_keepAxisMapping || edge != LedEdge::Horizontal;
 		const bool remapY = !_keepAxisMapping || edge != LedEdge::Vertical;

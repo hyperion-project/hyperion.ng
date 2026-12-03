@@ -53,8 +53,9 @@ namespace hyperion
 		/// @param[in] keepAxisMapping  If true, the borders are only applied to the axis perpendicular to the edge a LED
 		///                             belongs to (top/bottom LEDs: horizontalBorder along the vertical axis, left/right LEDs:
 		///                             verticalBorder along the horizontal axis). On the other axis, the LED keeps its position
-		///                             relative to the full image. The edge of a LED is derived from its area; LEDs which
-		///                             cannot be assigned to a single edge are remapped on both axes.
+		///                             relative to the full image. The edge of a LED is derived from its distance to the
+		///                             frame edges; LEDs which cannot be assigned to a single edge (e.g. in corners)
+		///                             are remapped on both axes.
 		///
 		ImageToLedsMap(
 			QSharedPointer<Logger> log,

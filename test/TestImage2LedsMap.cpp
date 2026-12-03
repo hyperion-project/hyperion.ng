@@ -39,7 +39,9 @@ bool testKeepAxisMapping(const QSharedPointer<Logger>& log)
 	const QVector<Led> leds = {
 		{0.1, 0.2, 0.0, 0.05, false, ColorOrder::ORDER_RGB},  // top edge
 		{0.0, 0.05, 0.1, 0.2, false, ColorOrder::ORDER_RGB},  // left edge
-		{0.0, 0.05, 0.0, 0.05, false, ColorOrder::ORDER_RGB}  // corner, not related to a single edge
+		{0.0, 0.05, 0.0, 0.05, false, ColorOrder::ORDER_RGB}, // corner, not related to a single edge
+		{0.0, 0.03, 0.0, 0.08, false, ColorOrder::ORDER_RGB}, // non-square corner area, taller than wide
+		{0.0, 0.08, 0.0, 0.03, false, ColorOrder::ORDER_RGB}  // non-square corner area, wider than tall
 	};
 
 	const int horizontalBorder = 20;
@@ -59,6 +61,10 @@ bool testKeepAxisMapping(const QSharedPointer<Logger>& log)
 	ok &= expectColor("keep axis: top LED", colors[0], 21, 14);
 	ok &= expectColor("keep axis: left LED", colors[1], 14, 11);
 	ok &= expectColor("keep axis: corner LED", colors[2], 21, 11);
+	// the shape of corner areas must not influence the mapping; they are remapped on both axes
+	const QVector<ColorRgb> defaultColors = defaultMap.getMeanLedColor(image);
+	ok &= colors[3] == defaultColors[3];
+	ok &= colors[4] == defaultColors[4];
 
 	// Without borders, both modes are identical
 	const hyperion::ImageToLedsMap noBorderMap(log, 100, 100, 0, 0, leds);
