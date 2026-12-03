@@ -154,7 +154,8 @@
          "borderFrameCnt":50,
          "maxInconsistentCnt":10,
          "blurRemoveCnt":1,
-         "mode":"default"
+         "mode":"default",
+         "keepAxisMapping":false
       },
       "boblightServer":{
          "enable":false,

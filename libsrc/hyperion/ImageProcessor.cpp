@@ -46,7 +46,8 @@ void ImageProcessor::registerProcessingUnit(
 								verticalBorder,
 								_ledString.leds(),
 								_reducedPixelSetFactorFactor,
-								_accuracyLevel
+								_accuracyLevel,
+								_keepAxisMapping
 		);
 	}
 	else
@@ -135,6 +136,7 @@ ImageProcessor::ImageProcessor(const LedString& ledString, const QSharedPointer<
 	, _hardMappingType(-1)
 	, _accuracyLevel(0)
 	, _reducedPixelSetFactorFactor(1)
+	, _keepAxisMapping(false)
 	, _hyperionWeak(hyperionInstance)
 {
 	QString subComponent{ "__" };
@@ -151,7 +153,8 @@ ImageProcessor::ImageProcessor(const LedString& ledString, const QSharedPointer<
 
 	// init
 	handleSettingsUpdate(settings::COLOR, hyperion->getSetting(settings::COLOR));
-	// listen for changes in color - ledmapping
+	handleSettingsUpdate(settings::BLACKBORDER, hyperion->getSetting(settings::BLACKBORDER));
+	// listen for changes in color - ledmapping and black border
 	connect(hyperion.get(), &Hyperion::settingsChanged, this, &ImageProcessor::handleSettingsUpdate);
 }
 
@@ -177,6 +180,23 @@ void ImageProcessor::handleSettingsUpdate(settings::type type, const QJsonDocume
 
 		int accuracyLevel = obj["accuracyLevel"].toInt();
 		setAccuracyLevel(accuracyLevel);
+	}
+	else if (type == settings::BLACKBORDER)
+	{
+		qCDebug(imageProcessor_track) << "Handling settings update for BLACKBORDER";
+		const bool keepAxisMapping = config.object()["keepAxisMapping"].toBool(false);
+		if (_keepAxisMapping != keepAxisMapping)
+		{
+			_keepAxisMapping = keepAxisMapping;
+			Debug(_log, "Set keep LED mapping on unaffected axis to %s", _keepAxisMapping ? "enabled" : "disabled");
+
+			if (!_imageToLedColors.isNull())
+			{
+				// Rebuild the mapping, keeping the currently applied borders
+				registerProcessingUnit(_imageToLedColors->width(), _imageToLedColors->height(),
+									   _imageToLedColors->horizontalBorder(), _imageToLedColors->verticalBorder());
+			}
+		}
 	}
 }
 
