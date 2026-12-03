@@ -9,18 +9,87 @@
 #include <comdef.h>
 
 #include "grabber/dda/DDAGrabber.h"
+#include "VirtualDesktop.h"
 #include <QDebug>
 #include <QJsonDocument>
 #include <QElapsedTimer>
 
 #include <utils/Logger.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <vector>
 
 // Constants
 namespace {
 	constexpr std::chrono::milliseconds RETRY_INTERVAL{ 2000 };
+
+	struct DesktopOutput
+	{
+		CComPtr<IDXGIAdapter> adapter;
+		UINT index;
+		DXGI_OUTPUT_DESC desc;
+		LUID adapterId;
+	};
+
+	HRESULT enumerateDesktopOutputs(IDXGIAdapter* defaultAdapter, std::vector<DesktopOutput>& outputs, int& defaultCount)
+	{
+		outputs.clear();
+		defaultCount = 0;
+		CComPtr<IDXGIFactory> factory;
+		HRESULT hr = defaultAdapter->GetParent(__uuidof(IDXGIFactory), reinterpret_cast<void**>(&factory));
+		if (FAILED(hr)) return hr;
+
+		DXGI_ADAPTER_DESC defaultDesc{};
+		hr = defaultAdapter->GetDesc(&defaultDesc);
+		if (FAILED(hr)) return hr;
+
+		auto appendOutputs = [&](IDXGIAdapter* adapter, bool isDefault) -> HRESULT
+		{
+			DXGI_ADAPTER_DESC adapterDesc{};
+			HRESULT result = adapter->GetDesc(&adapterDesc);
+			if (FAILED(result)) return result;
+			for (UINT index = 0;; ++index)
+			{
+				CComPtr<IDXGIOutput> output;
+				result = adapter->EnumOutputs(index, &output);
+				if (result == DXGI_ERROR_NOT_FOUND) break;
+				if (FAILED(result)) return result;
+				if (isDefault) ++defaultCount;
+				DXGI_OUTPUT_DESC desc{};
+				result = output->GetDesc(&desc);
+				if (FAILED(result)) return result;
+				if (desc.AttachedToDesktop)
+					outputs.push_back({adapter, index, desc, adapterDesc.AdapterLuid});
+			}
+			return S_OK;
+		};
+
+		hr = appendOutputs(defaultAdapter, true);
+		if (FAILED(hr)) return hr;
+		for (UINT index = 0;; ++index)
+		{
+			CComPtr<IDXGIAdapter> adapter;
+			hr = factory->EnumAdapters(index, &adapter);
+			if (hr == DXGI_ERROR_NOT_FOUND) return S_OK;
+			if (FAILED(hr)) return hr;
+			DXGI_ADAPTER_DESC desc{};
+			hr = adapter->GetDesc(&desc);
+			if (FAILED(hr)) return hr;
+			if (desc.AdapterLuid.HighPart == defaultDesc.AdapterLuid.HighPart && desc.AdapterLuid.LowPart == defaultDesc.AdapterLuid.LowPart)
+				continue;
+			hr = appendOutputs(adapter, false);
+			if (FAILED(hr)) return hr;
+		}
+	}
+
+	bool sameOutput(const DesktopOutput& a, const DesktopOutput& b)
+	{
+		return a.adapterId.HighPart == b.adapterId.HighPart && a.adapterId.LowPart == b.adapterId.LowPart &&
+			a.index == b.index && EqualRect(&a.desc.DesktopCoordinates, &b.desc.DesktopCoordinates) &&
+			a.desc.Rotation == b.desc.Rotation;
+	}
 } //End of constants
 
 // Logs a message along with the hex error HRESULT.
@@ -85,7 +154,24 @@ public:
 	D2D1_RECT_F               sourceRect{};
 	D2D1_RECT_F               destRect{};
 
+	struct VirtualOutput
+	{
+		DesktopOutput output;
+		std::unique_ptr<DDAGrabber> grabber;
+		Image<ColorRgb> image;
+		unsigned int generation = 0;
+		bool valid = false;
+	};
+
 	int display = 0;
+	CComPtr<IDXGIAdapter> captureAdapter;
+	bool isVirtual = false;
+	std::vector<VirtualOutput> virtualOutputs;
+	RECT virtualBounds{};
+	QElapsedTimer topologyTimer;
+	bool topologyDirty = false;
+	bool pendingUpdate = false;
+	unsigned int generation = 0;
 
 	DXGI_MODE_ROTATION desktopRotation = DXGI_MODE_ROTATION_IDENTITY;
 	int desktopWidth = 0;
@@ -146,6 +232,11 @@ bool DDAGrabber::setupDisplay()
 {
 	qCDebug(grabber_screen_flow) << "Setting up DDA grabber for display" << d->display;
 
+	if (d->isFrameAcquired && d->desktopDuplication)
+	{
+		SafeReleaseFrame(d->desktopDuplication);
+		d->isFrameAcquired = false;
+	}
 	d->device.Release();
 	d->deviceContext.Release();
 	d->dxgiDevice.Release();
@@ -170,8 +261,8 @@ bool DDAGrabber::setupDisplay()
 
 	HRESULT hr{ S_OK };
 	hr = D3D11CreateDevice(
-		nullptr,                 // Default adapter
-		D3D_DRIVER_TYPE_HARDWARE,// Require hardware for DDA
+		d->captureAdapter,       // Explicit adapter for virtual desktop outputs
+		d->captureAdapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE,
 		nullptr,                 // Software device (not used)
 		createFlags,             // Flags
 		nullptr,                 // Feature levels to attempt
@@ -244,8 +335,23 @@ bool DDAGrabber::restartCapture()
 
 	HRESULT hr{ S_OK };
 
+	if (d->isVirtual)
+		return setupVirtualCapture();
+
 	CComPtr<IDXGIOutput> output;
 	hr = d->dxgiAdapter->EnumOutputs(d->display, &output);
+	if (hr == DXGI_ERROR_NOT_FOUND && !d->captureAdapter)
+	{
+		std::vector<DesktopOutput> outputs;
+		int defaultCount = 0;
+		const HRESULT enumResult = enumerateDesktopOutputs(d->dxgiAdapter, outputs, defaultCount);
+		RETURN_IF_ERROR(enumResult, "Failed to enumerate desktop outputs", false);
+		if (outputs.size() > 1 && d->display == defaultCount)
+		{
+			d->isVirtual = true;
+			return setupVirtualCapture();
+		}
+	}
 	RETURN_IF_ERROR(hr, "Failed to get output", false);
 
 	// Forcefully drop previous duplication state after ACCESS_LOST/SESSION_DISCONNECTED
@@ -421,13 +527,157 @@ bool DDAGrabber::restartCapture()
 		qCDebug(grabber_screen_flow) << "Reusing existing output for display" << d->display;
 	}
 
+	++d->generation;
 	return true;
+}
+
+bool DDAGrabber::setupVirtualCapture()
+{
+	d->topologyTimer.start();
+	d->topologyDirty = false;
+	d->pendingUpdate = false;
+	d->virtualOutputs.clear();
+	if (d->isFrameAcquired && d->desktopDuplication)
+	{
+		SafeReleaseFrame(d->desktopDuplication);
+		d->isFrameAcquired = false;
+	}
+	d->desktopDuplication.Release();
+	d->dxgiOutput1.Release();
+
+	std::vector<DesktopOutput> outputs;
+	int defaultCount = 0;
+	HRESULT hr = enumerateDesktopOutputs(d->dxgiAdapter, outputs, defaultCount);
+	if (FAILED(hr))
+	{
+		Error(_log, "Cannot enumerate virtual desktop outputs: 0x%x", hr);
+		return false;
+	}
+	if (outputs.empty())
+	{
+		Error(_log, "No displays are attached to the virtual desktop");
+		return false;
+	}
+
+	RECT bounds = outputs.front().desc.DesktopCoordinates;
+	for (const auto& output : outputs)
+	{
+		const RECT& rect = output.desc.DesktopCoordinates;
+		bounds.left = qMin(bounds.left, rect.left);
+		bounds.top = qMin(bounds.top, rect.top);
+		bounds.right = qMax(bounds.right, rect.right);
+		bounds.bottom = qMax(bounds.bottom, rect.bottom);
+	}
+	const int desktopWidth = bounds.right - bounds.left;
+	const int desktopHeight = bounds.bottom - bounds.top;
+	if (_cropLeft + _cropRight >= desktopWidth || _cropTop + _cropBottom >= desktopHeight)
+	{
+		Error(_log, "Invalid cropping values which exceed the virtual desktop size. Cropping disabled.");
+		_cropLeft = _cropRight = _cropTop = _cropBottom = 0;
+	}
+
+	std::vector<DDAGrabberImpl::VirtualOutput> captures;
+	for (const auto& output : outputs)
+	{
+		DDAGrabberImpl::VirtualOutput capture;
+		capture.output = output;
+		capture.grabber = std::make_unique<DDAGrabber>(static_cast<int>(output.index));
+		capture.grabber->d->captureAdapter = output.adapter;
+		capture.grabber->setPixelDecimation(_pixelDecimation);
+		if (!capture.grabber->resetDeviceAndCapture())
+		{
+			Error(_log, "Failed to start virtual desktop capture for %s", QSTRING_CSTR(QString::fromWCharArray(output.desc.DeviceName)));
+			return false;
+		}
+		capture.generation = capture.grabber->d->generation;
+		capture.image.resize(capture.grabber->getImageWidth(), capture.grabber->getImageHeight());
+		captures.push_back(std::move(capture));
+	}
+
+	d->virtualBounds = bounds;
+	d->desktopWidth = desktopWidth;
+	d->desktopHeight = desktopHeight;
+	_width = qMax(1, (desktopWidth - _cropLeft - _cropRight) / _pixelDecimation);
+	_height = qMax(1, (desktopHeight - _cropTop - _cropBottom) / _pixelDecimation);
+	d->virtualOutputs = std::move(captures);
+	Info(_log, "Using virtual desktop [%dx%d] at (%d,%d), output [%dx%d]", desktopWidth, desktopHeight, bounds.left, bounds.top, _width, _height);
+	return true;
+}
+
+int DDAGrabber::grabVirtualFrame(Image<ColorRgb>& image)
+{
+	if (d->topologyDirty || d->topologyTimer.hasExpired(RETRY_INTERVAL.count()))
+	{
+		d->topologyDirty = false;
+		std::vector<DesktopOutput> outputs;
+		int defaultCount = 0;
+		HRESULT hr = enumerateDesktopOutputs(d->dxgiAdapter, outputs, defaultCount);
+		if (FAILED(hr))
+		{
+			Error(_log, "Failed to check virtual desktop topology: 0x%x", hr);
+			d->topologyTimer.restart();
+			return -1;
+		}
+		bool changed = outputs.size() != d->virtualOutputs.size();
+		for (size_t i = 0; !changed && i < outputs.size(); ++i)
+			changed = !sameOutput(outputs[i], d->virtualOutputs[i].output) || d->virtualOutputs[i].grabber->_isDeviceInError;
+		if (changed || outputs.empty())
+		{
+			setupVirtualCapture();
+			return -1;
+		}
+		d->topologyTimer.restart();
+	}
+
+	bool updated = false;
+	bool allValid = !d->virtualOutputs.empty();
+	for (auto& capture : d->virtualOutputs)
+	{
+		DDAGrabber& grabber = *capture.grabber;
+		if (capture.image.width() != grabber.getImageWidth() || capture.image.height() != grabber.getImageHeight())
+		{
+			capture.image.resize(grabber.getImageWidth(), grabber.getImageHeight());
+			capture.valid = false;
+		}
+		const int result = grabber.grabFrame(capture.image);
+		if (capture.generation != grabber.d->generation)
+		{
+			capture.generation = grabber.d->generation;
+			capture.valid = false;
+			d->topologyDirty = true;
+		}
+		if (result >= 0)
+		{
+			capture.valid = true;
+			updated = true;
+		}
+		if (grabber._isDeviceInError || !grabber.d->desktopDuplication)
+			capture.valid = false;
+		allValid = allValid && capture.valid;
+	}
+	d->pendingUpdate = d->pendingUpdate || updated;
+	if (!d->pendingUpdate || !allValid || d->topologyDirty || image.width() != _width || image.height() != _height)
+		return -1;
+
+	std::vector<VirtualDesktopFrame> frames;
+	frames.reserve(d->virtualOutputs.size());
+	for (const auto& capture : d->virtualOutputs)
+	{
+		const RECT& rect = capture.output.desc.DesktopCoordinates;
+		frames.push_back({QRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top), &capture.image});
+	}
+	const QRect source(d->virtualBounds.left + _cropLeft, d->virtualBounds.top + _cropTop,
+		d->desktopWidth - _cropLeft - _cropRight, d->desktopHeight - _cropTop - _cropBottom);
+	composeVirtualDesktop(image, source, frames);
+	d->pendingUpdate = false;
+	return 0;
 }
 
 bool DDAGrabber::resetDeviceAndCapture()
 {
 	qCDebug(grabber_screen_flow) << "Resetting device and capture for display" << d->display;
 	resetInError();
+	d->virtualOutputs.clear();
 	return setupDisplay() && restartCapture();
 }
 
@@ -443,6 +693,11 @@ int DDAGrabber::grabFrame(Image<ColorRgb>& image, bool /*forceUpdate*/)
 	{
 		qCDebug(grabber_screen_capture) << "Capture is disabled";
 		return -1;
+	}
+
+	if (d->isVirtual)
+	{
+		return grabVirtualFrame(image);
 	}
 
 	if (!d->desktopDuplication)
@@ -478,7 +733,11 @@ int DDAGrabber::grabFrame(Image<ColorRgb>& image, bool /*forceUpdate*/)
 	HRESULT hr{ S_OK };
 	CComPtr<IDXGIResource> desktopResource;
 	DXGI_OUTDUPL_FRAME_INFO frameInfo = {};
-	hr = d->desktopDuplication->AcquireNextFrame(20, &frameInfo, &desktopResource);
+	hr = d->desktopDuplication->AcquireNextFrame(d->captureAdapter ? 0 : 20, &frameInfo, &desktopResource);
+	if (d->captureAdapter && FAILED(hr) && hr != DXGI_ERROR_WAIT_TIMEOUT)
+	{
+		++d->generation;
+	}
 	if (SUCCEEDED(hr))
 	{
 		d->isFrameAcquired = true;
@@ -686,10 +945,33 @@ bool DDAGrabber::setDisplayIndex(int index)
 	if (d->display != index)
 	{
 		d->display = index;
+		d->isVirtual = false;
 		rc = resetDeviceAndCapture();
 	}
 	return rc;
 }
+
+void DDAGrabber::setCropping(int cropLeft, int cropRight, int cropTop, int cropBottom)
+{
+	if (!d->isVirtual || d->desktopWidth <= 0 || d->desktopHeight <= 0)
+	{
+		Grabber::setCropping(cropLeft, cropRight, cropTop, cropBottom);
+		return;
+	}
+	if (cropLeft + cropRight >= d->desktopWidth || cropTop + cropBottom >= d->desktopHeight)
+	{
+		Error(_log, "Rejecting crop values exceeding virtual desktop size %dx%d", d->desktopWidth, d->desktopHeight);
+		return;
+	}
+	_cropLeft = cropLeft;
+	_cropRight = cropRight;
+	_cropTop = cropTop;
+	_cropBottom = cropBottom;
+	_isCropping = cropLeft > 0 || cropRight > 0 || cropTop > 0 || cropBottom > 0;
+	_imageResampler.setCropping(0, 0, 0, 0);
+	Info(_log, "Cropping virtual desktop: left=%d right=%d top=%d bottom=%d", cropLeft, cropRight, cropTop, cropBottom);
+}
+
 QJsonObject DDAGrabber::discover(const QJsonObject& params)
 {
 	QJsonObject inputsDiscovered;
@@ -742,6 +1024,34 @@ QJsonObject DDAGrabber::discover(const QJsonObject& params)
 					 },
 				 }},
 				});
+		}
+
+		std::vector<DesktopOutput> outputs;
+		int defaultCount = 0;
+		hr = enumerateDesktopOutputs(d->dxgiAdapter, outputs, defaultCount);
+		if (FAILED(hr))
+		{
+			Error(_log, "Failed to enumerate virtual desktop outputs: 0x%x", hr);
+		}
+		else if (outputs.size() > 1)
+		{
+			RECT bounds = outputs.front().desc.DesktopCoordinates;
+			for (const auto& output : outputs)
+			{
+				const RECT& rect = output.desc.DesktopCoordinates;
+				bounds.left = qMin(bounds.left, rect.left);
+				bounds.top = qMin(bounds.top, rect.top);
+				bounds.right = qMax(bounds.right, rect.right);
+				bounds.bottom = qMax(bounds.bottom, rect.bottom);
+			}
+			videoInputs.append(QJsonObject{
+				{"inputIdx", defaultCount},
+				{"name", "All Displays"},
+				{"virtual", true},
+				{"formats", QJsonArray{QJsonObject{{"resolutions", QJsonArray{QJsonObject{
+					{"width", static_cast<int>(bounds.right - bounds.left)}, {"height", static_cast<int>(bounds.bottom - bounds.top)}, {"fps", getFpsSupported()}
+				}}}}}}
+			});
 		}
 
 		inputsDiscovered["video_inputs"] = videoInputs;
