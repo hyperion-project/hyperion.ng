@@ -39,11 +39,6 @@ public:
 	bool setWidthHeight(int /*width*/, int /*height*/) override { return true; }
 
 	///
-	/// @brief Apply new pixelDecimation
-	///
-	bool setPixelDecimation(int pixelDecimation) override;
-
-	///
 	/// Set the crop values
 	/// @param  cropLeft    Left pixel crop
 	/// @param  cropRight   Right pixel crop
@@ -102,6 +97,12 @@ private slots:
 	/// @param geo   The new geometry
 	///
 	void geometryChanged(const QRect &geo);
+	
+	///
+	/// @brief is called whenever the current virtual geometry changes
+	/// @param geo The new virtual geometry
+	///
+	void virtualGeometryChanged(const QRect &geo);
 
 	///
 	/// @brief is called whenever the current pixel ratio changed
@@ -115,6 +116,7 @@ private:
 	/// @brief Is called whenever we need new screen dimension calculations based on window geometry
 	///
 	int updateScreenDimensions(bool force);
+	int updateScreenDimensions(QRect geo, bool force);
 
 	bool resetDeviceAndCapture();
 
