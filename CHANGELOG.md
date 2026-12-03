@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - V4l2-Grabber - Fix MJPEG support identification and show all supported formats in the help text dynamically (#2072)
   - QT grabber (Windows): saved input "All Displays" is overwritten by "Initialized display 0" during startup (#2065)
   - QT grabber (Windows): Readdress Mouse/LED flickering (#2085)
+  - DDA Grabber (Windows): Grabber enters permanent error state when primary display wakes after secondary display (#2031)
 
 ---
 ### Technical

@@ -104,6 +104,16 @@ namespace {
 		return returnValue;                                                                                            \
 	}
 
+// Like RETURN_IF_ERROR, but for failures that are expected to be temporary (e.g. display
+// wake-up or topology changes): logs and returns without latching the error state, so that
+// grabFrame() retries periodically.
+#define RETRY_IF_ERROR(hr, msg, returnValue)                                                                           \
+	if (FAILED(hr))                                                                                                    \
+	{                                                                                                                  \
+		Warning(_log, "%s: 0x%x. Will retry.", msg, static_cast<unsigned int>(hr));                                     \
+		return returnValue;                                                                                            \
+	}
+
 // Checks if the condition is false, and if so, logs an error and returns from
 // the current function.
 #define RET_CHECK(cond, returnValue)                                                                                   \
@@ -345,14 +355,14 @@ bool DDAGrabber::restartCapture()
 		std::vector<DesktopOutput> outputs;
 		int defaultCount = 0;
 		const HRESULT enumResult = enumerateDesktopOutputs(d->dxgiAdapter, outputs, defaultCount);
-		RETURN_IF_ERROR(enumResult, "Failed to enumerate desktop outputs", false);
+		RETRY_IF_ERROR(enumResult, "Failed to enumerate desktop outputs", false);
 		if (outputs.size() > 1 && d->display == defaultCount)
 		{
 			d->isVirtual = true;
 			return setupVirtualCapture();
 		}
 	}
-	RETURN_IF_ERROR(hr, "Failed to get output", false);
+	RETRY_IF_ERROR(hr, "Failed to get output", false);
 
 	// Forcefully drop previous duplication state after ACCESS_LOST/SESSION_DISCONNECTED
 	// so we never "reuse" an invalid duplication/output.
@@ -364,17 +374,26 @@ bool DDAGrabber::restartCapture()
 		qCDebug(grabber_screen_flow) << "Creating new output for display" << d->display;
 		CComPtr<IDXGIOutput1> output1;
 		hr = output->QueryInterface(&output1);
-		RETURN_IF_ERROR(hr, "Failed to get output1", false);
+		RETRY_IF_ERROR(hr, "Failed to get output1", false);
 		d->dxgiOutput1 = output1;
 		qCDebug(grabber_screen_flow) << "Created new output for display" << d->display;
 	}
 
 	DXGI_OUTPUT_DESC desc;
 	hr = output->GetDesc(&desc);
-	RETURN_IF_ERROR(hr, "Failed to get output description", false);
+	RETRY_IF_ERROR(hr, "Failed to get output description", false);
 
 	d->desktopWidth = desc.DesktopCoordinates.right - desc.DesktopCoordinates.left;
 	d->desktopHeight = desc.DesktopCoordinates.bottom - desc.DesktopCoordinates.top;
+
+	// During display wake-up an output can temporarily report an empty or detached desktop area.
+	// Wait for a valid geometry and do not touch the configured cropping meanwhile.
+	if (d->desktopWidth <= 0 || d->desktopHeight <= 0 || !desc.AttachedToDesktop)
+	{
+		Warning(_log, "Display %d reports no valid geometry (%dx%d, attached: %d), e.g. while waking up. Will retry.",
+			d->display, d->desktopWidth, d->desktopHeight, static_cast<int>(desc.AttachedToDesktop));
+		return false;
+	}
 
 	if (_cropLeft + _cropRight >= d->desktopWidth || _cropTop + _cropBottom >= d->desktopHeight)
 	{
@@ -437,7 +456,10 @@ bool DDAGrabber::restartCapture()
 				Error(_log, "DuplicateOutput failed: Desktop session is currently locked or disconnected. Will retry.");
 			}
 
-			RETURN_IF_ERROR(hr, "Failed to create desktop duplication interface", false);
+			// E_FAIL, NOT_CURRENTLY_AVAILABLE, SESSION_DISCONNECTED etc. occur on topology changes
+			// (display wake-up, mode switches). Retry instead of entering a permanent error state.
+			d->desktopDuplication.Release();
+			RETRY_IF_ERROR(hr, "Failed to create desktop duplication interface", false);
 		}
 
 		// 1. Create the final GPU texture and staging texture.
@@ -678,7 +700,14 @@ bool DDAGrabber::resetDeviceAndCapture()
 	qCDebug(grabber_screen_flow) << "Resetting device and capture for display" << d->display;
 	resetInError();
 	d->virtualOutputs.clear();
-	return setupDisplay() && restartCapture();
+	if (!setupDisplay())
+	{
+		return false;
+	}
+
+	// A transient failure (e.g. display still waking up) is not fatal: report success, so the
+	// wrapper starts its timer and grabFrame() keeps retrying until duplication is available.
+	return restartCapture() || !_isDeviceInError;
 }
 
 int DDAGrabber::grabFrame(Image<ColorRgb>& image, bool /*forceUpdate*/)
