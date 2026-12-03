@@ -81,15 +81,6 @@ public:
 	///
 	bool open();
 
-#ifdef _WIN32
-	///
-	/// @brief Replacement for the virtual QWindowsScreen Function grabWindow (only on Windows).
-	///
-	/// @return QPixmap
-	///
-	QPixmap grabWindow(quintptr window, int xIn, int yIn, int width, int height) const;
-#endif
-
 private slots:
 
 	///
@@ -103,12 +94,6 @@ private slots:
 	/// @param geo The new virtual geometry
 	///
 	void virtualGeometryChanged(const QRect &geo);
-
-	///
-	/// @brief is called whenever the current pixel ratio changed
-	/// @param dpi The new dots per inch
-	///
-	void pixelRatioChanged(qreal dpi);
 
 private:
 

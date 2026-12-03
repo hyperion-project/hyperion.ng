@@ -45,7 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - OS events - Lock/screensaver events were ignored when Hyperion runs without being a GUI application, although the session bus is available. The WebUI hid the lock options for every non-GUI Hyperion (#2062) - _Thanks to @aleemont1_
   - macOS Signal Handler - Exit after a crash instead of hanging at 100% CPU. The stack trace parser assumed the glibc format and faulted on macOS traces
   - V4l2-Grabber - Fix MJPEG support identification and show all supported formats in the help text dynamically (#2072)
-  - QT grabber on Windows: saved input "All Displays" is overwritten by "Initialized display 0" during startup (#2025)
+  - QT grabber (Windows): saved input "All Displays" is overwritten by "Initialized display 0" during startup (#2065)
+  - QT grabber (Windows): Readdress Mouse/LED flickering (#2085)
 
 ---
 ### Technical
