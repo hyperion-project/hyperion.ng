@@ -151,6 +151,11 @@ bool QtGrabber::setupDisplay()
 	}
 
 	// init the requested display
+	// Drop connections of the previously selected screen, if it still exists
+	if (_screen != nullptr && QGuiApplication::screens().contains(_screen))
+	{
+		disconnect(_screen, nullptr, this, nullptr);
+	}
 	_screen = screens.at(_display);
 
 	if (_isVirtual)
@@ -171,14 +176,15 @@ void QtGrabber::geometryChanged(const QRect& geo)
 {
 	qCDebug(grabber_screen_flow) << "The current display changed geometry to (L,T,R,B)" << QString("%1, %2, %3, %4")
 		.arg(geo.left()).arg(geo.top()).arg(geo.x() + geo.width()).arg(geo.y() + geo.height());
-	updateScreenDimensions(geo, false);
+	updateScreenDimensions(geo, true);
 }
 
 void QtGrabber::virtualGeometryChanged(const QRect& geo)
 {
 	qCDebug(grabber_screen_flow) << "The current display changed virtual geometry to (L,T,R,B)" << QString("%1, %2, %3, %4")
 		.arg(geo.left()).arg(geo.top()).arg(geo.x() + geo.width()).arg(geo.y() + geo.height());
-	updateScreenDimensions(geo, false);
+	// The origin may change without a change of the size
+	updateScreenDimensions(geo, true);
 }
 
 #ifdef _WIN32
