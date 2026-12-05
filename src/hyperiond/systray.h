@@ -72,6 +72,14 @@ private:
 	bool getCurrentAutorunState();
 #endif
 
+#ifdef __APPLE__
+	///
+	/// @brief Checks whether Hyperion should start at macOS login (via a per-user LaunchAgent).
+	/// @return True if autostart is enabled for this executable, otherwise false
+	///
+	bool getCurrentAutorunState();
+#endif
+
 	// Members
 	HyperionDaemon* _hyperiond;
 	QWeakPointer<HyperionIManager> _instanceManagerWeak;
@@ -89,6 +97,10 @@ private:
 	QAction* _quitAction;
 
 #ifdef _WIN32
+	QAction* _autorunAction;
+#endif
+
+#ifdef __APPLE__
 	QAction* _autorunAction;
 #endif
 
