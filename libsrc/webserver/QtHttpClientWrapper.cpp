@@ -441,12 +441,8 @@ void QtHttpClientWrapper::onNewWebSocketConnection() {
 	// Handle the pending connection
 	QWebSocket* webSocket = m_websocketServer->nextPendingConnection();
 	if (webSocket != nullptr) {
+		webSocket->setParent(this);
 		// Manage the WebSocketJsonHandler for this connection
 		m_websocketClient = MAKE_TRACKED_SHARED(WebSocketJsonHandler, webSocket);
-		connect(webSocket, &QWebSocket::disconnected, this, [this]() {
-			qCDebug(comm_http_client_track) << "WebSocket disconnected for client:" << this->getGuid();
-			emit disconnected();
-			deleteLater();
-		});
 	}
 }

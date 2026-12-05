@@ -53,6 +53,11 @@ public:
 		return !m_websocketClient.isNull();
 	}
 
+	bool isSocketOwnedByWebSocketServer() const
+	{
+		return !m_websocketServer.isNull();
+	}
+
 signals:
 	void newWebSocketConnection();
 	void disconnected();

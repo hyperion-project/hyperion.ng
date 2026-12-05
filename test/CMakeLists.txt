@@ -33,6 +33,9 @@ link_to_hyperion(test_leddevice_lifecycle)
 add_executable(test_threadutils TestThreadUtils.cpp)
 target_link_libraries(test_threadutils Qt${QT_VERSION_MAJOR}::Core)
 
+add_executable(test_websocket_lifecycle TestWebSocketLifecycle.cpp)
+target_link_libraries(test_websocket_lifecycle webserver)
+
 add_executable(test_blackborderdetector TestBlackBorderDetector.cpp)
 link_to_hyperion(test_blackborderdetector)
 
