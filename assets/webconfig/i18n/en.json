@@ -79,6 +79,8 @@
   "conf_leds_layout_cl_gappos": "gap position",
   "conf_leds_layout_cl_hleddepth": "Horizontal LED depth",
   "conf_leds_layout_cl_inppos": "Input position",
+  "conf_leds_layout_cl_startpadding": "Unlit LEDs at start",
+  "conf_leds_layout_cl_endpadding": "Unlit LEDs at end",
   "conf_leds_layout_cl_left": "Left",
   "conf_leds_layout_cl_leftbottom": "Left 50% - 100% Bottom",
   "conf_leds_layout_cl_leftmiddle": "Left 25% - 75% Middle",
