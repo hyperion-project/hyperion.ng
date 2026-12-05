@@ -188,7 +188,7 @@ void Logger::write(const Logger::T_LOG_MESSAGE& message)
 	}
 	else
 #endif
-		std::cout << msg.toStdString();
+		std::cout << msg.toStdString() << std::flush;
 
 	emit newLogMessage(message);
 }
