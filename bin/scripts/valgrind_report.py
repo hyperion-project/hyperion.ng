@@ -113,9 +113,9 @@ def main():
     out = [f"# Valgrind report for `{a.log}`", "",
            f"{len(records)} records; {len(groups)} distinct project/qmdnsengine origins; "
            f"{sum(g['count'] for g in foreign.values())} records without identified project frames.", "",
-           "Project frames show allocation or error context, not necessarily the cause. "
-           "Source-name matches are heuristic; verify ambiguous or external frames in the full log. "
-           "Indirectly lost bytes may also be included in a definite loss record's total.", ""]
+           " ".join(("Project frames show allocation or error context, not necessarily the cause.",
+                     "Source-name matches are heuristic; verify ambiguous or external frames in the full log.",
+                     "Indirectly lost bytes may also be included in a definite loss record's total.")), ""]
     ranked = sorted(groups.items(), key=lambda kv: (-kv[1]["bytes"], -kv[1]["count"]))
     out.append("## Origins in project code (largest first)\n")
     for i, ((kind, fn, loc), g) in enumerate(ranked[:a.top], 1):
