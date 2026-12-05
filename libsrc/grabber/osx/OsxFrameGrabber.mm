@@ -845,6 +845,11 @@ bool OsxFrameGrabber::setDisplayIndex(int index)
 						CGDisplayModeRelease(modeRef);
 					}
 
+					// Callers that size their image from the grabber (the standalone grabber apps) need a
+					// non-zero size. hyperiond applies the configured size right after this call.
+					const QSize displaySize = captureSize();
+					Grabber::setWidthHeight(displaySize.width(), displaySize.height());
+
 					setEnabled(true);
 
 					if (displayChanged && captureRunning)

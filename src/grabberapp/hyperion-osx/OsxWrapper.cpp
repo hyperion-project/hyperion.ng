@@ -24,7 +24,11 @@ OsxWrapper::OsxWrapper( int updateRate_Hz,
 
 const Image<ColorRgb> & OsxWrapper::getScreenshot()
 {
-	capture();
+	if (!grab())
+	{
+		// Callers detect a failed capture by the null image
+		_screenshot = Image<ColorRgb>();
+	}
 	return _screenshot;
 }
 
@@ -43,10 +47,26 @@ void OsxWrapper::stop()
 	_timer.stop();
 }
 
+bool OsxWrapper::grab()
+{
+	// The grabber refuses to grab into a null image. Size it only once: the ImageResampler resizes it to the
+	// cropped and decimated output size, which differs from the display size the grabber reports.
+	if (_screenshot.isNull())
+	{
+		_screenshot.resize(_grabber.getImageWidth(), _grabber.getImageHeight());
+	}
+
+	// No frame is available until the capture stream delivers one, and cropping can leave nothing
+	// to send; the server rejects empty images
+	return _grabber.grabFrame(_screenshot) == 0 && !_screenshot.isNull();
+}
+
 void OsxWrapper::capture()
 {
-	_grabber.grabFrame(_screenshot);
-	emit sig_screenshot(_screenshot);
+	if (grab())
+	{
+		emit sig_screenshot(_screenshot);
+	}
 }
 
 void OsxWrapper::setVideoMode(VideoMode mode)
