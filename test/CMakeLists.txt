@@ -24,11 +24,17 @@ link_to_hyperion(test_configfile)
 add_executable(test_ImageRgb TestRgbImage.cpp)
 link_to_hyperion(test_ImageRgb hyperion-utils)
 
-add_executable(test_blackborderdetector TestBlackBorderDetector.cpp)
-link_to_hyperion(test_blackborderdetector)#
+add_executable(test_imageresampler TestImageResampler.cpp)
+target_link_libraries(test_imageresampler hyperion-utils)
 
-add_executable(test_blackborderprocessor TestBlackBorderProcessor.cpp)
-link_to_hyperion(test_blackborderprocessor)
+add_executable(test_leddevice_lifecycle TestLedDeviceLifecycle.cpp)
+link_to_hyperion(test_leddevice_lifecycle)
+
+add_executable(test_threadutils TestThreadUtils.cpp)
+target_link_libraries(test_threadutils Qt${QT_VERSION_MAJOR}::Core)
+
+add_executable(test_blackborderdetector TestBlackBorderDetector.cpp)
+link_to_hyperion(test_blackborderdetector)
 
 add_executable(test_qregexp TestQRegExp.cpp)
 target_link_libraries(test_qregexp Qt${QT_VERSION_MAJOR}::Widgets)
@@ -64,7 +70,6 @@ if(NOT WIN32)
 	add_executable(test_decipher_trace TestDecipherTrace.cpp)
 	target_link_libraries(test_decipher_trace hyperion-utils)
 endif()
-
 
 ######### These tests are broken. May they fix someone ##########
 
