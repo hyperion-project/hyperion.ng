@@ -24,7 +24,7 @@ var devRPiPWM = ['ws281x'];
 var devRPiGPIO = ['piblaster'];
 var devNET = ['atmoorb', 'cololight', 'fadecandy', 'homeassistant', 'philipshue', 'nanoleaf', 'razer', 'tinkerforge', 'tpm2net', 'udpe131', 'udpartnet', 'udpddp', 'udph801', 'udpraw', 'wled', 'yeelight'];
 var devSerial = ['adalight', 'dmx', 'atmo', 'sedu', 'skydimo', 'tpm2', 'karate'];
-var devHID = ['hyperionusbasp', 'lightpack', 'paintpack', 'rawhid', 'robobloq'];
+var devHID = ['hyperionusbasp', 'lightpack', 'msimysticlight', 'paintpack', 'rawhid', 'robobloq'];
 
 var infoTextDefault = '<span>' + $.i18n("conf_leds_device_info_log") + ' </span><a href="" onclick="SwitchToMenuItem(\'MenuItemLogging\')" style="cursor:pointer">' + $.i18n("main_menu_logging_token") + '</a>';
 
@@ -1138,6 +1138,7 @@ $(document).ready(function () {
         case "ws2812_ftdi":
 
         //HID devices
+        case "msimysticlight":
         case "robobloq":
 
           if (storedAccess === 'expert') {
@@ -1256,6 +1257,14 @@ $(document).ready(function () {
 
           const rate = conf_editor.getEditor("root.specificOptions.rate").getValue();
           if (rate > 0) {
+            canSave = true;
+          }
+        }
+          break;
+
+        case "msimysticlight": {
+          const output = conf_editor.getEditor("root.specificOptions.output").getValue();
+          if (output !== "" && output !== "NONE" && output !== "SELECT") {
             canSave = true;
           }
         }
@@ -2266,6 +2275,11 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
         showAllDeviceInputOptions(key, false);
       }
       else {
+        // The device finds its controller itself when the output is "auto".
+        if (ledType === "msimysticlight") {
+          enumVals.push("auto");
+          enumTitleVals.push($.i18n('edt_conf_enum_automatic'));
+        }
         for (const device of discoveryInfo.devices) {
           enumVals.push(device.path);
 
@@ -2291,6 +2305,9 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
             enumTitleVals.push(configuredOutput);
             enumDefaultVal = configuredOutput;
           }
+        }
+        else if (ledType === "msimysticlight") {
+          enumDefaultVal = "auto";
         }
         else {
           addSelect = true;

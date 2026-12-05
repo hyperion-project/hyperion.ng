@@ -36,6 +36,10 @@ target_link_libraries(test_qregexp Qt${QT_VERSION_MAJOR}::Widgets)
 add_executable(test_qtscreenshot TestQtScreenshot.cpp)
 target_link_libraries(test_qtscreenshot Qt${QT_VERSION_MAJOR}::Widgets hyperion-utils)
 
+if(ENABLE_DEV_USB_HID)
+	add_executable(test_msimysticlight_protocol TestMsiMysticLightProtocol.cpp)
+endif()
+
 if(ENABLE_DDA)
 	add_executable(test_dda_virtual_desktop TestDDAVirtualDesktop.cpp)
 	target_link_libraries(test_dda_virtual_desktop Qt${QT_VERSION_MAJOR}::Core hyperion-utils)

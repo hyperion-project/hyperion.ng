@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - V4l2-Grabber app: Support to override brightness, contrast, saturation, hue controls via options, plus setting default controls (#2077)
 - Black border detector: option to keep LED mapping at original position (#2089)
 - Windows DDA Grabber: Support "All Displays" grabbing (#1989)
+- Support for the addressable RGB headers of **MSI motherboards** with a Mystic Light USB controller (per-LED mode, the board is detected automatically)
 ---
 
 ### 🔧 Changed
