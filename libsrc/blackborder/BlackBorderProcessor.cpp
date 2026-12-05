@@ -32,8 +32,8 @@ BlackBorderProcessor::BlackBorderProcessor(const QSharedPointer<Hyperion>& hyper
 	if (hyperion)
 	{
 		subComponent = hyperion->property("instance").toString();
-		_log = Logger::getInstance("BLACKBORDER", subComponent);
 	}
+	_log = Logger::getInstance("BLACKBORDER", subComponent);
 	TRACK_SCOPE_SUBCOMPONENT();
 
 	if (hyperion)
@@ -52,9 +52,15 @@ BlackBorderProcessor::BlackBorderProcessor(const QSharedPointer<Hyperion>& hyper
 	_detector = std::make_unique<BlackBorderDetector>(_oldThreshold);
 }
 
+BlackBorderProcessor::BlackBorderProcessor(const QJsonObject& config, QObject* parent)
+	: BlackBorderProcessor(QSharedPointer<Hyperion>(), parent)
+{
+	handleSettingsUpdate(settings::BLACKBORDER, QJsonDocument(config));
+}
+
 BlackBorderProcessor::~BlackBorderProcessor()
 {
- 	TRACK_SCOPE_SUBCOMPONENT();
+	TRACK_SCOPE_SUBCOMPONENT();
 }
 
 void BlackBorderProcessor::handleSettingsUpdate(settings::type type, const QJsonDocument& config)

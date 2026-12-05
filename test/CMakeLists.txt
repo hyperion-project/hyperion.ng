@@ -25,13 +25,21 @@ add_executable(test_ImageRgb TestRgbImage.cpp)
 link_to_hyperion(test_ImageRgb hyperion-utils)
 
 add_executable(test_blackborderdetector TestBlackBorderDetector.cpp)
-link_to_hyperion(test_blackborderdetector)
+link_to_hyperion(test_blackborderdetector)#
+
+add_executable(test_blackborderprocessor TestBlackBorderProcessor.cpp)
+link_to_hyperion(test_blackborderprocessor)
 
 add_executable(test_qregexp TestQRegExp.cpp)
 target_link_libraries(test_qregexp Qt${QT_VERSION_MAJOR}::Widgets)
 
 add_executable(test_qtscreenshot TestQtScreenshot.cpp)
 target_link_libraries(test_qtscreenshot Qt${QT_VERSION_MAJOR}::Widgets hyperion-utils)
+
+if(ENABLE_DDA)
+	add_executable(test_dda_virtual_desktop TestDDAVirtualDesktop.cpp)
+	target_link_libraries(test_dda_virtual_desktop Qt${QT_VERSION_MAJOR}::Core hyperion-utils)
+endif()
 
 if(ENABLE_X11)
 	find_package(X11 REQUIRED)
@@ -57,13 +65,11 @@ if(NOT WIN32)
 	target_link_libraries(test_decipher_trace hyperion-utils)
 endif()
 
+
 ######### These tests are broken. May they fix someone ##########
 
 #if(ENABLE_DISPMANX)
 #	add_subdirectory(dispmanx2png)
 #endif (ENABLE_DISPMANX)
-
-#add_executable(test_blackborderprocessor TestBlackBorderProcessor.cpp)
-#link_to_hyperion(test_blackborderprocessor)
 
 ###################################################

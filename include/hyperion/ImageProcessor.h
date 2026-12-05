@@ -315,6 +315,9 @@ private:
 	int _accuracyLevel;
 	int _reducedPixelSetFactorFactor;
 
+	/// Apply the detected black borders only along the axis perpendicular to the edge of a LED
+	bool _keepAxisMapping;
+
 	/// Hyperion instance pointer
 	QWeakPointer<Hyperion> _hyperionWeak;
 };

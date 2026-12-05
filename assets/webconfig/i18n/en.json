@@ -271,6 +271,8 @@
   "edt_conf_bb_borderFrameCnt_expl": "Number of frames before a consistent detected border is set.",
   "edt_conf_bb_borderFrameCnt_title": "Border frames",
   "edt_conf_bb_heading_title": "Blackbar detector",
+  "edt_conf_bb_keepAxisMapping_expl": "Keep each LED's position along its edge while remapping its scan depth to the detected content area. For example, with letterbox bars the left/right LEDs keep their vertical position and stay dark when their sampling area lies entirely within a bar. Corner areas and other areas that cannot be assigned to a single edge are remapped on both axes.",
+  "edt_conf_bb_keepAxisMapping_title": "Keep LED mapping on unaffected axis",
   "edt_conf_bb_maxInconsistentCnt_expl": "Number of inconsistent frames that are ignored before a new border gets a chance to prove consistency.",
   "edt_conf_bb_maxInconsistentCnt_title": "Inconsistent frames",
   "edt_conf_bb_mode_expl": "Algorithm for processing. (see Wiki)",
