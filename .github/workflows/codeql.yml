@@ -50,7 +50,7 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: 🔁 Initialize CodeQL
-        uses: github/codeql-action/init@v4.39.1
+        uses: github/codeql-action/init@v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -63,18 +63,9 @@ jobs:
         run: |
           apt-get update && apt-get install -y jq
 
-      - name: 💾 Download Pre-Build Dependencies (C++)
-        if: ${{ matrix.language == 'cpp' }}
-        id: dependencies
-        uses: ./.github/actions/download-pre-built-deps
-        with:
-          os: 'debian_bookworm'
-          architecture: 'amd64'
-          build_type: ${{ github.event_name == 'pull_request' && 'debug' || 'release' }}
-
       - name: ⚡ Setup ccache
         if: ${{ matrix.language == 'cpp' }}
-        uses: hendrikmuhs/ccache-action@v1.2.24
+        uses: hendrikmuhs/ccache-action@v1.2.26
         with:
           key: ${{ runner.os }}-codeql-ccache-${{ github.ref }}
           restore-keys: |
@@ -87,15 +78,15 @@ jobs:
           # Ensure ccache uses the workspace directory shared with the host
           export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache"
           mkdir -p "$CCACHE_DIR"
-          
-          cmake --preset linux-${{ env.BUILD_TYPE }} ${{ steps.dependencies.outputs.cmakeArgs }} -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
+
+          cmake --preset linux-${{ env.BUILD_TYPE }} -DUSE_PRE_BUILT_DEPS=ON -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
           cmake --build --preset linux-${{ env.BUILD_TYPE }}
         env:
           BUILD_TYPE: ${{ github.event_name == 'pull_request' && 'debug' || 'release' }}
           CCACHE_DIR: ${{ github.workspace }}/.ccache
 
       - name: 🏃 Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v4.39.1
+        uses: github/codeql-action/analyze@v4.39.5
         with:
           category: "/language:${{ matrix.language }}"
           upload: False
@@ -119,7 +110,7 @@ jobs:
           output: sarif-results/${{ matrix.language }}.sarif
 
       - name: 📦 Upload SARIF
-        uses: github/codeql-action/upload-sarif@v4.39.1
+        uses: github/codeql-action/upload-sarif@v4.39.5
         with:
           sarif_file: sarif-results/${{ matrix.language }}.sarif
 

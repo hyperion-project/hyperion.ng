@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gamescope Screen Grabber (PipeWire), build option `ENABLE_GAMESCOPE` (#1096, #2033) _Thanks to @bhill00_
 - V4l2-Grabber app: Support to override brightness, contrast, saturation, hue controls via options, plus setting default controls (#2077)
 - Black border detector: option to keep LED mapping at original position (#2089)
-
+- Windows DDA Grabber: Support "All Displays" grabbing (#1989)
 ---
 
 ### 🔧 Changed
@@ -47,6 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - OS events - Lock/screensaver events were ignored when Hyperion runs without being a GUI application, although the session bus is available. The WebUI hid the lock options for every non-GUI Hyperion (#2062) - _Thanks to @aleemont1_
   - macOS Signal Handler - Exit after a crash instead of hanging at 100% CPU. The stack trace parser assumed the glibc format and faulted on macOS traces
   - V4l2-Grabber - Fix MJPEG support identification and show all supported formats in the help text dynamically (#2072)
+  - QT grabber (Windows): saved input "All Displays" is overwritten by "Initialized display 0" during startup (#2065)
+  - QT grabber (Windows): Readdress Mouse/LED flickering (#2085)
+  - DDA Grabber (Windows): Grabber enters permanent error state when primary display wakes after secondary display (#2031)
 
 ---
 ### Technical

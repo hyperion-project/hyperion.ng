@@ -39,11 +39,6 @@ public:
 	bool setWidthHeight(int /*width*/, int /*height*/) override { return true; }
 
 	///
-	/// @brief Apply new pixelDecimation
-	///
-	bool setPixelDecimation(int pixelDecimation) override;
-
-	///
 	/// Set the crop values
 	/// @param  cropLeft    Left pixel crop
 	/// @param  cropRight   Right pixel crop
@@ -86,15 +81,6 @@ public:
 	///
 	bool open();
 
-#ifdef _WIN32
-	///
-	/// @brief Replacement for the virtual QWindowsScreen Function grabWindow (only on Windows).
-	///
-	/// @return QPixmap
-	///
-	QPixmap grabWindow(quintptr window, int xIn, int yIn, int width, int height) const;
-#endif
-
 private slots:
 
 	///
@@ -102,12 +88,12 @@ private slots:
 	/// @param geo   The new geometry
 	///
 	void geometryChanged(const QRect &geo);
-
+	
 	///
-	/// @brief is called whenever the current pixel ratio changed
-	/// @param dpi The new dots per inch
+	/// @brief is called whenever the current virtual geometry changes
+	/// @param geo The new virtual geometry
 	///
-	void pixelRatioChanged(qreal dpi);
+	void virtualGeometryChanged(const QRect &geo);
 
 private:
 
@@ -115,6 +101,7 @@ private:
 	/// @brief Is called whenever we need new screen dimension calculations based on window geometry
 	///
 	int updateScreenDimensions(bool force);
+	int updateScreenDimensions(QRect geo, bool force);
 
 	bool resetDeviceAndCapture();
 

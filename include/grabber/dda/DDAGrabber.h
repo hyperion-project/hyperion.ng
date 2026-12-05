@@ -37,7 +37,8 @@ public:
 	/// @brief Apply display index
 	///
 	bool setDisplayIndex(int index) override;
-	/// @brief Discover QT screens available (for configuration).
+	void setCropping(int cropLeft, int cropRight, int cropTop, int cropBottom) override;
+	/// @brief Discover DDA screens available (for configuration).
 	///
 	/// @param[in] params Parameters used to overwrite discovery default behaviour
 	///
@@ -60,6 +61,8 @@ private:
 	/// @return True on success, false if no display is found
 	///
 	bool restartCapture();
+	bool setupVirtualCapture();
+	int grabVirtualFrame(Image<ColorRgb>& image);
 
 	///
 	/// Validates the cursor settings and report,

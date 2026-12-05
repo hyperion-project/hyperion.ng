@@ -1,0 +1,150 @@
+name: Test Package
+description: Installs the built package (Linux via Compose, Windows/macOS directly on the runner) and verifies that Hyperion starts
+
+inputs:
+  distribution:
+    description: Linux only - distribution (debian, ubuntu, fedora)
+    default: 'debian'
+    required: false
+  codename:
+    description: Linux only - codename or release (e.g. bookworm, noble, 42)
+    default: 'bookworm'
+    required: false
+  platform:
+    description: Linux only - Docker platform (e.g. linux/amd64, linux/arm/v6)
+    default: 'linux/amd64'
+    required: false
+  packages_dir:
+    description: Directory containing the built packages
+    default: deploy
+    required: false
+  package_type:
+    description: Package extension (default - deb on Linux, exe on Windows, dmg on macOS)
+    default: ''
+    required: false
+  timeout:
+    description: Maximum time in seconds to wait for the web UI to respond
+    default: '420'
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - name: ⚙️ Prepare compose env
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        {
+          echo "distribution=${{ inputs.distribution }}"
+          echo "codename=${{ inputs.codename }}"
+          echo "platform=${{ inputs.platform }}"
+          echo "PACKAGES_DIR=${{ github.workspace }}/${{ inputs.packages_dir }}"
+        } > "$RUNNER_TEMP/test-package.env"
+
+    - name: 🧪 Start container
+      if: runner.os == 'Linux'
+      shell: bash
+      run: docker compose --env-file "$RUNNER_TEMP/test-package.env" -f "${{ github.action_path }}/compose.yml" up -d
+
+    - name: 🧪 Test WebUI
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        # Wait until the web UI responds
+        timeout=${{ inputs.timeout }}
+        for i in $(seq 1 $((timeout/5))); do
+          if curl -fsS http://localhost:8090/ >/dev/null 2>&1; then
+            echo "Web UI reachable after $((i*5))s"
+            exit 0
+          fi
+          if [ "$(docker inspect -f '{{.State.Running}}' hyperion)" != "true" ]; then
+            echo "::error::Container is no longer running"
+            exit 1
+          fi
+          if [ "$i" -eq $((timeout/5)) ]; then
+            echo "::error::Web UI not reachable after ${timeout}s"
+            exit 1
+          fi
+          sleep 5
+        done
+
+    - name: 📜 Container log
+      if: always() && runner.os == 'Linux'
+      shell: bash
+      run: docker logs hyperion 2>&1 | tail -n 9999 || true
+
+    - name: 🧹 Cleanup
+      if: always() && runner.os == 'Linux'
+      shell: bash
+      run: docker compose --env-file "$RUNNER_TEMP/test-package.env" -f "${{ github.action_path }}/compose.yml" down -v || true
+
+    - name: 📥 Install package
+      if: runner.os != 'Linux'
+      shell: bash
+      run: |
+        log="$RUNNER_TEMP/install.log"
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          ext="${{ inputs.package_type }}"; ext="${ext:-exe}"
+          pkg=$(ls "${{ inputs.packages_dir }}"/*."$ext" | head -n 1)
+          [ -n "$pkg" ] || { echo "::error::No *.$ext found in ${{ inputs.packages_dir }}"; exit 1; }
+          PKG="$(cygpath -w "$pkg")" LOG="$(cygpath -w "$log")" powershell -NoProfile -Command '
+            $p = Start-Process $env:PKG -Wait -PassThru -ArgumentList @(
+              "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-",
+              "/DIR=C:\hyperion-test", "/LOG=$env:LOG")
+            exit $p.ExitCode' \
+            || { echo "::error::Installer failed"; tail -n 50 "$log" 2>/dev/null || true; exit 1; }
+        else
+          ext="${{ inputs.package_type }}"; ext="${ext:-dmg}"
+          pkg=$(ls "${{ inputs.packages_dir }}"/*."$ext" | head -n 1)
+          {
+            printf 'Y\n' | hdiutil attach "$pkg" -mountpoint /Volumes/hyperion-test -nobrowse
+            ls -la /Volumes/hyperion-test
+            ditto /Volumes/hyperion-test/*.app "/Applications/$(basename /Volumes/hyperion-test/*.app)"
+            hdiutil detach /Volumes/hyperion-test
+          } > "$log" 2>&1
+        fi
+
+    - name: 🧪 Start and test WebUI
+      if: runner.os != 'Linux'
+      shell: bash
+      run: |
+        unset QT_ROOT_DIR QT_PLUGIN_PATH QML2_IMPORT_PATH PKG_CONFIG_PATH DYLD_LIBRARY_PATH DYLD_FRAMEWORK_PATH
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          exe=$(find /c/hyperion-test -iname hyperiond.exe | head -n 1)
+          args="-d --service"
+        else
+          exe=$(find /Applications -maxdepth 4 -path '*/Hyperion.app/Contents/MacOS/Hyperion' | head -n 1)
+          args="-d"
+          export QT_QPA_PLATFORM=offscreen
+        fi
+        [ -n "$exe" ] || { echo "::error::hyperiond not found"; exit 1; }
+
+        log="$RUNNER_TEMP/hyperion.log"
+        "$exe" $args > "$log" 2>&1 &
+        pid=$!
+        trap 'kill "$pid" 2>/dev/null || true' EXIT
+
+        timeout=${{ inputs.timeout }}
+        for i in $(seq 1 $((timeout/5))); do
+          if curl -fsS http://localhost:8090/ >/dev/null 2>&1; then
+            echo "Web UI reachable after $((i*5))s"
+            exit 0
+          fi
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "::error::hyperiond exited before the web UI was reachable"
+            exit 1
+          fi
+          sleep 5
+        done
+        echo "::error::Web UI not reachable after ${timeout}s"
+        exit 1
+
+    - name: 📜 Installer log
+      if: always() && runner.os != 'Linux'
+      shell: bash
+      run: cat "$RUNNER_TEMP/install.log" 2>/dev/null || true
+
+    - name: 📜 Hyperion log
+      if: always() && runner.os != 'Linux'
+      shell: bash
+      run: cat "$RUNNER_TEMP/hyperion.log" 2>/dev/null || true

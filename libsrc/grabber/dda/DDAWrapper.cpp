@@ -25,6 +25,10 @@ void DDAWrapper::handleSettingsUpdate(settings::type type, const QJsonDocument& 
 	{
 		return;
 	}
+	if (isActive())
+	{
+		stop();
+	}
 	GrabberWrapper::handleSettingsUpdate(settings::SYSTEMCAPTURE, grabberConfig);
 }
 
