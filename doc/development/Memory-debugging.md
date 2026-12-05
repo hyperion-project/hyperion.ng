@@ -48,11 +48,12 @@ Heaptrack records every allocation with its call stack and runs much faster than
 Install: `sudo apt install heaptrack heaptrack-gui` (the GUI is optional).
 
 ```bash
-# Record (stop hyperiond with Ctrl+C / SIGTERM so the data file is finalised)
-heaptrack build/bin/hyperiond --debug
+# Record without automatically launching heaptrack_gui.
+# Stop hyperiond with Ctrl+C / SIGTERM so the data file is finalised.
+heaptrack --record-only build/bin/hyperiond --debug
 #   writes heaptrack.hyperiond.<pid>.zst in the current directory
 
-# Attach to an already running process instead
+# Attach to an already running process instead (experimental; may crash it)
 heaptrack -p <pid>
 
 # Text analysis
@@ -76,13 +77,17 @@ bin/scripts/heaptrack_report.py heaptrack.hyperiond.<pid>.zst --mode allocators 
 bin/scripts/heaptrack_report.py heaptrack.hyperiond.<pid>.zst --all --out leaks.md # also list non-project records, write to file
 ```
 
-Without a GUI, find growth while running by comparing two snapshots: record a run, then record another after a longer or busier session, and use `heaptrack_print -f new.zst -d old.zst`. Entries whose size increases between runs are growing. For the live process, `heaptrack -p <pid>` attaches, then repeat the report after each scenario.
+Without a GUI, compare separate recordings using `heaptrack_print -f new.zst -d old.zst`. Use the same build and comparable workloads, but run one for longer or repeat a particular operation more often. Increased outstanding allocations suggest a possible leak, backlog or cache; they do not prove continuous growth. Run several durations or cycle counts and look for a consistent trend after warm-up.
 
-The GUI may still work through XWayland: `QT_QPA_PLATFORM=xcb heaptrack_gui <file>`.
+### Heaptrack GUI crashes on Wayland
+
+Some Heaptrack versions automatically launch `heaptrack_gui` when recording ends. If Qt warnings or a segmentation fault appear **after** `heaptrack_gui detected, automatically opening the file...`, the GUI may have crashed rather than `hyperiond`. Check the executable and stack trace with `coredumpctl list` and `coredumpctl info <pid>`; the daemon's shutdown message alone does not establish that all cleanup succeeded.
+
+Use `--record-only` to avoid the automatic GUI launch and `heaptrack_print` or `heaptrack_report.py` to analyse the recording. As a diagnostic workaround, try XWayland with `QT_QPA_PLATFORM=xcb heaptrack_gui <file>`; this is not guaranteed to fix the GUI.
 
 Tips:
 - To find growth while running, use the GUI "Consumed" chart. A steadily rising line after warm-up marks a leak or unbounded cache. Select a time range to see which stacks allocated in it.
-- "Leaked" means allocated and never freed before exit. Also check the peak and "allocations" views for objects that are freed late.
+- "Leaked" means recorded allocations not freed by the end of the recording, including potentially reachable library caches or globals. It is not the same as Valgrind's "definitely lost". A project frame identifies the allocation context, not necessarily its owner or cause. Also check the peak and "allocations" views for objects that are freed late.
 - It needs symbols for readable stacks, so the same release-build advice applies: use RelWithDebInfo or keep a separate `.debug` file.
 - Paste the relevant `heaptrack_print -l` entries to analyse an issue with an assistant.
 
