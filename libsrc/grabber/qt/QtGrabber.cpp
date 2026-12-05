@@ -12,7 +12,10 @@
 #include <QImage>
 #include <QDebug>
 
-#if 0 // #ifdef _WIN32 - Preserve code to handle Windows differently from standard
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <Windows.h>
 #endif
 
@@ -126,10 +129,14 @@ bool QtGrabber::setupDisplay()
 		Info(_log, "Display %d: Name: %s Resolution: [%dx%d], Geometry: (L,T,R,B) %d,%d,%d,%d Depth:%dbit DPR:%.2f", _numberOfSDisplays, "All Displays", vgeo.width(), vgeo.height(), vgeo.x(), vgeo.y(), vgeo.x() + vgeo.width(), vgeo.y() + vgeo.height(), screens.at(0)->depth(), devicePixelRatio);
 	}
 
+	qCDebug(grabber_screen_flow) << "Check, if display" << _display << "is virtual.Number of displays found" << _numberOfSDisplays;
+
 	_isVirtual = false;
-	// be sure the index is available
+
+		// be sure the index is available
 	if (_display > _numberOfSDisplays - 1)
 	{
+		qCDebug(grabber_screen_flow) << "Display " << _display << "is virtual. Number of displays found" << _numberOfSDisplays;
 
 		if ((screens.at(0)->size() != screens.at(0)->virtualSize()) && (_display == _numberOfSDisplays))
 		{
@@ -144,17 +151,22 @@ bool QtGrabber::setupDisplay()
 	}
 
 	// init the requested display
+	// Drop connections of the previously selected screen, if it still exists
+	if (_screen != nullptr && QGuiApplication::screens().contains(_screen))
+	{
+		disconnect(_screen, nullptr, this, nullptr);
+	}
 	_screen = screens.at(_display);
-	connect(_screen, &QScreen::geometryChanged, this, &QtGrabber::geometryChanged);
-	connect(_screen, &QScreen::physicalDotsPerInchChanged, this, &QtGrabber::pixelRatioChanged);
 
 	if (_isVirtual)
 	{
-		Info(_log, "Using virtual display across all screens");
+		connect(_screen, &QScreen::virtualGeometryChanged, this, &QtGrabber::virtualGeometryChanged, Qt::UniqueConnection);
+		Info(_log, "Using a virtual display across all screens");
 	}
 	else
 	{
-		Info(_log, "Initialized display %d", _display);
+		connect(_screen, &QScreen::geometryChanged, this, &QtGrabber::geometryChanged, Qt::UniqueConnection);
+		Info(_log, "Initialized display %d (%s)", _display, QSTRING_CSTR(_screen->name()));
 	}
 
 	return true;
@@ -162,80 +174,75 @@ bool QtGrabber::setupDisplay()
 
 void QtGrabber::geometryChanged(const QRect& geo)
 {
-	Info(_log, "The current display changed geometry to (L,T,R,B) %d,%d,%d,%d", geo.left(), geo.top(), geo.x() + geo.width(), geo.y() + geo.height());
-	updateScreenDimensions(true);
+	qCDebug(grabber_screen_flow) << "The current display changed geometry to (L,T,R,B)" << QString("%1, %2, %3, %4")
+		.arg(geo.left()).arg(geo.top()).arg(geo.x() + geo.width()).arg(geo.y() + geo.height());
+	updateScreenDimensions(geo, true);
 }
 
-void QtGrabber::pixelRatioChanged(qreal /* dpi */)
+void QtGrabber::virtualGeometryChanged(const QRect& geo)
 {
-	Info(_log, "The pixel ratio changed to %.2f", _screen->devicePixelRatio());
+	qCDebug(grabber_screen_flow) << "The current display changed virtual geometry to (L,T,R,B)" << QString("%1, %2, %3, %4")
+		.arg(geo.left()).arg(geo.top()).arg(geo.x() + geo.width()).arg(geo.y() + geo.height());
+	// The origin may change without a change of the size
+	updateScreenDimensions(geo, true);
 }
 
+#ifdef _WIN32
+namespace {
 
-#if 0 // #ifdef _WIN32 - Preserve code to handle Windows differently from standard
-extern QPixmap qt_pixmapFromWinHBITMAP(HBITMAP bitmap, int format = 0);
-
-QPixmap QtGrabber::grabWindow(quintptr window, int xIn, int yIn, int width, int height) const
+// BitBlt from the desktop DC in native pixels. In contrast to QScreen::grabWindow, CAPTUREBLT is not used,
+// as this would make the mouse cursor flicker (layered windows are therefore not captured).
+QImage grabDesktop(int x, int y, int width, int height)
 {
-	HWND hwnd = reinterpret_cast<HWND>(window);
-
-	QSize nativeSize(width, height);
-	if (!nativeSize.isValid())
+	if (width <= 0 || height <= 0)
 	{
-		QSize windowSize;
-		if (hwnd)
-		{
-			RECT r;
-			GetClientRect(hwnd, &r);
-			windowSize = QSize(r.right - r.left, r.bottom - r.top);
-		}
-		else
-		{
-			hwnd = GetDesktopWindow();
-			const QRect screenGeometry = _screen->geometry();
-			windowSize = screenGeometry.size();
-		}
-
-		if (width < 0)
-		{
-			nativeSize.setWidth(windowSize.width() - xIn);
-		}
-
-		if (height < 0)
-		{
-			nativeSize.setHeight(windowSize.height() - yIn);
-		}
+		return QImage();
 	}
 
-	// Get device pixel ratio to handle high-DPI displays
-	qreal devicePixelRatio = _screen->devicePixelRatio();
+	QImage result;
+	HDC screenDc = GetDC(nullptr);
+	if (screenDc == nullptr)
+	{
+		return result;
+	}
 
-	// Scale coordinates by device pixel ratio for physical pixel accuracy
-	QPoint const nativePos = QPoint(xIn, yIn) * devicePixelRatio;
-	nativeSize *= devicePixelRatio;
+	HDC memoryDc = CreateCompatibleDC(screenDc);
 
-	// Create and setup bitmap
-	HDC display_dc = GetDC(nullptr);
-	HDC bitmap_dc = CreateCompatibleDC(display_dc);
-	HBITMAP bitmap = CreateCompatibleBitmap(display_dc, nativeSize.width(), nativeSize.height());
-	HGDIOBJ null_bitmap = SelectObject(bitmap_dc, bitmap);
+	BITMAPINFO bmi = {};
+	bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+	bmi.bmiHeader.biWidth = width;
+	bmi.bmiHeader.biHeight = -height; // top-down
+	bmi.bmiHeader.biPlanes = 1;
+	bmi.bmiHeader.biBitCount = 32;
+	bmi.bmiHeader.biCompression = BI_RGB;
 
-	// copy data
-	HDC window_dc = GetDC(hwnd);
-	BitBlt(bitmap_dc, 0, 0, nativeSize.width(), nativeSize.height(), window_dc, nativePos.x(), nativePos.y(), SRCCOPY);
+	void* bits = nullptr;
+	HBITMAP bitmap = (memoryDc != nullptr) ? CreateDIBSection(screenDc, &bmi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+	if (bitmap != nullptr && bits != nullptr)
+	{
+		HGDIOBJ previous = SelectObject(memoryDc, bitmap);
+		if (BitBlt(memoryDc, 0, 0, width, height, screenDc, x, y, SRCCOPY))
+		{
+			// Detach from the DIB memory, which is released below
+			GdiFlush();
+			result = QImage(static_cast<const uchar*>(bits), width, height, width * 4, QImage::Format_RGB32).copy();
+		}
+		SelectObject(memoryDc, previous);
+	}
 
-	// clean up all but bitmap
-	ReleaseDC(hwnd, window_dc);
-	SelectObject(bitmap_dc, null_bitmap);
-	DeleteDC(bitmap_dc);
-	QPixmap pixmap = qt_pixmapFromWinHBITMAP(bitmap);
-	DeleteObject(bitmap);
-	ReleaseDC(nullptr, display_dc);
+	if (bitmap != nullptr)
+	{
+		DeleteObject(bitmap);
+	}
+	if (memoryDc != nullptr)
+	{
+		DeleteDC(memoryDc);
+	}
+	ReleaseDC(nullptr, screenDc);
 
-	// Set device pixel ratio on the pixmap to ensure proper scaling
-	pixmap.setDevicePixelRatio(devicePixelRatio);
+	return result;
+}
 
-	return pixmap;
 }
 #endif
 
@@ -258,17 +265,25 @@ int QtGrabber::grabFrame(Image<ColorRgb>& image, bool /*forceUpdate*/)
 		return -1;
 	}
 
-#if 0 // #ifdef _WIN32 - Preserve code to handle Windows differently from standard
-	QPixmap originalPixmap = grabWindow(0, _src_x, _src_y, _src_x_max, _src_y_max);
-#else
-	QPixmap originalPixmap = _screen->grabWindow(0, _src_x, _src_y, _src_x_max, _src_y_max);
-#endif
-
-	if (originalPixmap.isNull())
-	{
-		return -1;
-	}
-	QImage imageFrame = originalPixmap.toImage().scaled(_width, _height).convertToFormat(QImage::Format_RGB888);
+	#ifdef _WIN32
+		// Own native capture: QScreen::grabWindow uses CAPTUREBLT, which makes the mouse cursor flicker.
+		// The origin of a QScreen geometry is in native coordinates, while the virtual area is already absolute.
+		const int originX = _isVirtual ? 0 : _screen->geometry().x();
+		const int originY = _isVirtual ? 0 : _screen->geometry().y();
+		QImage originalImage = grabDesktop(originX + _src_x, originY + _src_y, _src_x_max, _src_y_max);
+		if (originalImage.isNull())
+		{
+			return -1;
+		}
+		QImage imageFrame = originalImage.scaled(_width, _height).convertToFormat(QImage::Format_RGB888);
+	#else
+		QPixmap originalPixmap = _screen->grabWindow(0, _src_x, _src_y, _src_x_max, _src_y_max);
+		if (originalPixmap.isNull())
+		{
+			return -1;
+		}
+		QImage imageFrame = originalPixmap.toImage().scaled(_width, _height).convertToFormat(QImage::Format_RGB888);
+	#endif
 
 	// It is required that _width is a multiple of 4, so no per-row copying is needed
 	unsigned char* destPtr = reinterpret_cast<unsigned char*>(image.memptr());
@@ -285,7 +300,8 @@ int QtGrabber::updateScreenDimensions(bool force)
 		return -1;
 	}
 
-	qCDebug(grabber_screen_flow) << "Updating screen dimensions for display" << _display << "on screen:" << _screen;
+	qCDebug(grabber_screen_flow) << "Updating screen dimensions, Geometry" << _screen->geometry() << "Virtual Geometry" << _screen->virtualGeometry();
+
 
 	QRect geo;
 
@@ -297,16 +313,45 @@ int QtGrabber::updateScreenDimensions(bool force)
 	{
 		geo = _screen->geometry();
 	}
-	if (!force && _screenWidth == geo.width() && _height == geo.height())
+	return updateScreenDimensions(geo, force);
+}
+
+#ifdef _WIN32
+namespace {
+
+// Qt reports device-independent geometries, which change with the display scaling.
+// The capture area is determined in native pixels instead (the process is per-monitor DPI aware).
+QRect nativeVirtualGeometry()
+{
+	return QRect(GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
+		GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
+}
+
+QRect nativeScreenGeometry(const QScreen* screen)
+{
+	const QSize size = screen->geometry().size();
+	const qreal dpr = screen->devicePixelRatio();
+	return QRect(QPoint(0, 0), QSize(qRound(size.width() * dpr), qRound(size.height() * dpr)));
+}
+
+}
+#endif
+
+int QtGrabber::updateScreenDimensions(QRect geo, bool force)
+{
+#ifdef Q_OS_WIN
+	geo = _isVirtual ? nativeVirtualGeometry() : nativeScreenGeometry(_screen);
+#endif
+
+	qCDebug(grabber_screen_flow) << "Updating screen dimensions for display" << _display << "on screen:" << (_isVirtual ? "virtual" : _screen->name()) << "and new geometry" << geo << "Force update:" << force;
+
+	if (!force && _screenWidth == geo.width() && _screenHeight == geo.height())
 	{
 		// No update required
 		return 0;
 	}
 
-	// Get device pixel ratio for high-DPI display handling
-	qreal devicePixelRatio = _screen->devicePixelRatio();
-
-	Info(_log, "Update of screen resolution: [%dx%d] to [%dx%d] (Device Pixel Ratio: %.2f)", _screenWidth, _screenHeight, geo.width(), geo.height(), devicePixelRatio);
+	Info(_log, "Update of screen resolution: [%dx%d] to [%dx%d]", _screenWidth, _screenHeight, geo.width(), geo.height());
 	_screenWidth = geo.width();
 	_screenHeight = geo.height();
 
@@ -369,13 +414,6 @@ int QtGrabber::updateScreenDimensions(bool force)
 
 	Info(_log, "Update output image resolution to [%dx%d]", _width, _height);
 
-	// Scale coordinates by device pixel ratio to get native resolution
-	QPoint const nativePos = QPoint(_src_x, _src_y) * devicePixelRatio;
-	QSize const nativeSize = QSize(_src_x_max, _src_y_max) * devicePixelRatio;
-
-	Debug(_log, "Grab screen area: %d,%d,%d,%d (Physical: %d,%d,%d,%d)", _src_x, _src_y, _src_x_max, _src_y_max,
-		nativePos.x(), nativePos.y(), nativeSize.width(), nativeSize.height());
-
 	return 1;
 }
 
@@ -387,20 +425,9 @@ bool QtGrabber::resetDeviceAndCapture()
 
 void QtGrabber::setVideoMode(VideoMode mode)
 {
+	qCDebug(grabber_screen_flow);
 	Grabber::setVideoMode(mode);
 	updateScreenDimensions(true);
-}
-
-bool QtGrabber::setPixelDecimation(int pixelDecimation)
-{
-	if (Grabber::setPixelDecimation(pixelDecimation))
-	{
-		if (!setupDisplay())
-		{
-			return false;
-		}
-	}
-	return true;
 }
 
 void QtGrabber::setCropping(int cropLeft, int cropRight, int cropTop, int cropBottom)
@@ -412,7 +439,7 @@ void QtGrabber::setCropping(int cropLeft, int cropRight, int cropTop, int cropBo
 
 bool QtGrabber::setDisplayIndex(int index)
 {
-	qCDebug(grabber_screen_properties) << "setDisplayIndex:" << index << "_display" << _display;
+	qCDebug(grabber_screen_flow) << "setDisplayIndex:" << index << "_display" << _display << "_isVirtual" << _isVirtual << "_numberOfSDisplays" << _numberOfSDisplays;
 
 	bool rc(true);
 	if (_display != index || _isVirtual)
