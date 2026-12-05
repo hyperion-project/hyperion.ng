@@ -27,6 +27,8 @@ namespace hyperion
 		Q_OBJECT
 	public:
 		BlackBorderProcessor(const QSharedPointer<Hyperion>& hyperionInstance, QObject* parent = nullptr);
+		/// Construct a standalone processor using the black-border settings object.
+		explicit BlackBorderProcessor(const QJsonObject& config, QObject* parent = nullptr);
 		~BlackBorderProcessor() override;
 
 		///

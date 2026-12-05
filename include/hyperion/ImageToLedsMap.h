@@ -50,6 +50,12 @@ namespace hyperion
 		/// @param[in] leds             The list with led specifications
 		/// @param[in] reducedProcessingFactor Factor to reduce the number of pixels evaluated during processing
 		/// @param[in] accuraryLevel    The accuracy used during processing (only for selected types)
+		/// @param[in] keepAxisMapping  If true, the borders are only applied to the axis perpendicular to the edge a LED
+		///                             belongs to (top/bottom LEDs: horizontalBorder along the vertical axis, left/right LEDs:
+		///                             verticalBorder along the horizontal axis). On the other axis, the LED keeps its position
+		///                             relative to the full image. The edge of a LED is derived from its distance to the
+		///                             frame edges; LEDs which cannot be assigned to a single edge (e.g. in corners)
+		///                             are remapped on both axes.
 		///
 		ImageToLedsMap(
 			QSharedPointer<Logger> log,
@@ -59,7 +65,8 @@ namespace hyperion
 			int verticalBorder,
 			const QVector<Led> &leds,
 			int reducedProcessingFactor = 0,
-			int accuraryLevel = 0);
+			int accuraryLevel = 0,
+			bool keepAxisMapping = false);
 		~ImageToLedsMap() override;
 
 		///
@@ -78,6 +85,7 @@ namespace hyperion
 
 		int horizontalBorder() const { return _horizontalBorder; }
 		int verticalBorder() const { return _verticalBorder; }
+		bool keepAxisMapping() const { return _keepAxisMapping; }
 
 		///
 		/// Set the accuracy used during processing
@@ -384,6 +392,9 @@ namespace hyperion
 
 		const int _horizontalBorder;
 		const int _verticalBorder;
+
+		/// Apply the borders only along the axis perpendicular to the edge of a LED
+		const bool _keepAxisMapping;
 
 		/// Evaluate every "count" pixel
 		int _nextPixelCount;
