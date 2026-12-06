@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - QT grabber (Windows): saved input "All Displays" is overwritten by "Initialized display 0" during startup (#2065)
   - QT grabber (Windows): Readdress Mouse/LED flickering (#2085)
   - DDA Grabber (Windows): Grabber enters permanent error state when primary display wakes after secondary display (#2031)
+  - Logger - Flush each log line written to stdout, so informational messages reach the systemd journal immediately
 
 ---
 ### Technical
