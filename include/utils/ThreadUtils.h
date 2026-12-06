@@ -4,6 +4,7 @@
 #include <QThread>
 #include <QMetaObject>
 #include <QObject>
+#include <QPointer>
 #include <QDebug>
 
 /**
@@ -55,6 +56,78 @@ void safeShutdownThread(
 		// The thread will eventually be killed by the QThread destructor if the QScopedPointer
 		// is destroyed, but this log indicates a potential hang in the worker's cleanup.
 	}
+}
+
+/**
+ * @brief Stops and deletes a worker in its thread before quitting the thread.
+ *
+ * The worker must be unparented, belong to threadPtr, and be observed through
+ * a QPointer rather than owned by a pointer that will also delete it.
+ * The caller must not run in the worker thread. On timeout, the connections
+ * remain in place so the worker can finish and the thread can exit later.
+ *
+ * @return True when the thread has finished and the worker has been deleted.
+ */
+template <typename Worker, typename StopSignal, typename StopSlot>
+bool safeShutdownThreadAndDeleteWorker(
+	QPointer<Worker>& workerPtr,
+	QThread* threadPtr,
+	StopSignal stoppedSignal,
+	StopSlot stopSlot,
+	long timeoutMs = 5000)
+{
+	if (!threadPtr)
+	{
+		if (workerPtr)
+			qWarning() << "Cannot shut down worker without its thread.";
+		return workerPtr.isNull();
+	}
+
+	if (QThread::currentThread() == threadPtr)
+	{
+		qWarning() << "Cannot wait for the current thread to shut down.";
+		return false;
+	}
+
+	if (!threadPtr->isRunning())
+	{
+		if (workerPtr)
+			qWarning() << "Worker remains after its thread stopped.";
+		return workerPtr.isNull();
+	}
+
+	if (workerPtr)
+	{
+		if (workerPtr->thread() != threadPtr || workerPtr->parent())
+		{
+			qWarning() << "Worker must be unparented and belong to the supplied thread.";
+			return false;
+		}
+
+		QObject::connect(workerPtr.data(), stoppedSignal,
+			workerPtr.data(), &QObject::deleteLater, Qt::UniqueConnection);
+		QObject::connect(workerPtr.data(), &QObject::destroyed,
+			threadPtr, &QThread::quit, Qt::ConnectionType(Qt::DirectConnection | Qt::UniqueConnection));
+
+		if (!QMetaObject::invokeMethod(workerPtr.data(), stopSlot, Qt::QueuedConnection))
+		{
+			qWarning() << "Failed to request worker shutdown.";
+			return false;
+		}
+	}
+
+	if (!threadPtr->wait(timeoutMs))
+	{
+		qWarning().nospace() << "Thread (" << threadPtr << ") did not exit within " << timeoutMs << "ms.";
+		return false;
+	}
+
+	if (workerPtr)
+	{
+		qWarning() << "Worker remains after its thread stopped.";
+		return false;
+	}
+	return true;
 }
 
 /**

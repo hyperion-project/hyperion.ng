@@ -24,6 +24,7 @@ class SysTray : public QSystemTrayIcon
 
 public:
 	explicit SysTray(HyperionDaemon* hyperiond);
+	~SysTray() override;
 
 private slots:
 
@@ -57,7 +58,7 @@ private:
 	void handleInstanceStarted(quint8 instance);
 	void handleInstanceStopped(quint8 instance);
 
-	QAction *createAction(const QString &text, const QString &iconPath, const std::function<void()> &method);
+	QAction *createAction(const QString &text, const QString &iconPath, const std::function<void()> &method, QObject* parent = nullptr);
 
 	// Helper Methods
 	void setupConnections();
@@ -93,6 +94,7 @@ private:
 #endif
 
 	QColorDialog _colorDlg;
+	quint8 _colorDialogInstance = 0;
 };
 
 #endif // SYSTRAY_H

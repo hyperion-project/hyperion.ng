@@ -17,13 +17,27 @@
 
 #include <QDesktopServices>
 #include <QSettings>
- 
+
+namespace {
+void clearTrayMenu(QMenu* menu)
+{
+	// Removing actions while the native menus still exist releases their platform items.
+	for (QAction* action : menu->actions())
+	{
+		if (QMenu* submenu = action->menu())
+		{
+			clearTrayMenu(submenu);
+		}
+	}
+	menu->clear();
+}
+}
+
 SysTray::SysTray(HyperionDaemon* hyperiond)
 	: QSystemTrayIcon(QIcon(":/hyperion-32px.png"), hyperiond)
 	, _hyperiond(hyperiond)
 	, _instanceManagerWeak(HyperionIManager::getInstanceWeak())
 	, _webPort(8090)
-	, _colorDlg(nullptr)
 {
 	Q_INIT_RESOURCE(resources);
 
@@ -34,11 +48,22 @@ SysTray::SysTray(HyperionDaemon* hyperiond)
 	setupConnections();
 	createBaseTrayMenu();
 
+	connect(&_colorDlg, &QColorDialog::colorSelected, this, [this](const QColor& color) {
+		setColor(_colorDialogInstance, color);
+	});
+
 	// Delay showing the tray icon
 	QTimer::singleShot(0, this, [this]() {
 		this->show();
 	});
 	connect(this, &QSystemTrayIcon::activated, this, &SysTray::onIconActivated);
+}
+
+SysTray::~SysTray()
+{
+	clearTrayMenu(_trayMenu);
+	setContextMenu(nullptr);
+	delete _trayMenu;
 }
 
 void SysTray::onIconActivated(QSystemTrayIcon::ActivationReason reason)
@@ -116,12 +141,18 @@ void SysTray::setupConnections()
 	{
 		connect(mgr.get(), &HyperionIManager::instanceStateChanged, this, &SysTray::handleInstanceStateChange);
 	}
+#if defined(ENABLE_EFFECTENGINE)
+	if (auto eff = EffectFileHandler::getInstance())
+	{
+		connect(eff.get(), &EffectFileHandler::effectListChanged, this, &SysTray::onEffectListChanged);
+	}
+#endif
 	connect(this, &SysTray::signalEvent, EventHandler::getInstance().get(), &EventHandler::handleEvent);
 }
 
-QAction *SysTray::createAction(const QString &text, const QString &iconPath, const std::function<void()> &method)
+QAction *SysTray::createAction(const QString &text, const QString &iconPath, const std::function<void()> &method, QObject* parent)
 {
-	auto* action = new QAction(text, this);
+	auto* action = new QAction(text, parent ? parent : this);
 	action->setIcon(QIcon(iconPath));
 	connect(action, &QAction::triggered, this, method);
 	return action;
@@ -159,18 +190,15 @@ void SysTray::setEffect(quint8 instance, const QString& effectName) const
 
 void SysTray::showColorDialog(quint8 instance)
 {
-	if (_colorDlg.isVisible())
+	_colorDialogInstance = instance;
+	if (!_colorDlg.isVisible())
 	{
-		_colorDlg.hide();
+		_colorDlg.setWindowTitle(tr("Select Color"));
+		_colorDlg.setCurrentColor(Qt::white);
+		_colorDlg.show();
 	}
-	else
-	{
-		QColor selectedColor = QColorDialog::getColor (Qt::white, nullptr, tr("Select Color"));
-		if (selectedColor.isValid())
-		{
-			setColor(instance, selectedColor);
-		}
-	}
+	_colorDlg.raise();
+	_colorDlg.activateWindow();
 }
 
 void SysTray::clearSource(quint8 instance) const
@@ -200,12 +228,12 @@ void SysTray::handleInstanceStarted(quint8 instance)
 	{
 		instanceName = mgr->getInstanceName(instance);
 	}
-	auto* instanceMenu = new QMenu(instanceName);
+	auto* instanceMenu = new QMenu(instanceName, _trayMenu);
 
 	// Create actions for the instance menu
 	QAction *colorAction = createAction(tr("&Color"), ":/color.svg", [this, instance]() {
 		showColorDialog(instance);
-	});
+	}, instanceMenu);
 	instanceMenu->addAction(colorAction);
 
 #if defined(ENABLE_EFFECTENGINE)
@@ -227,16 +255,12 @@ void SysTray::handleInstanceStarted(quint8 instance)
 				setEffect(instance, effectName);
 			});
 		}
-		if (auto eff = EffectFileHandler::getInstance())
-		{
-			connect(eff.get(), &EffectFileHandler::effectListChanged, this, &SysTray::onEffectListChanged);
-		}
 	}
 #endif
 
 	QAction *clearAction = createAction(tr("&Clear"), ":/clear.svg", [instance, this]() {
 		clearSource(instance);
-	});
+	}, instanceMenu);
 	instanceMenu->addAction(clearAction);
 
 	_trayMenu->insertMenu(_suspendAction, instanceMenu);
@@ -253,6 +277,7 @@ void SysTray::handleInstanceStopped(quint8 instance)
 
 	// Remove the menu for this instance
 	QMenu *instanceMenu = _instanceMenus.take(instance);
+	clearTrayMenu(instanceMenu);
 	_trayMenu->removeAction(instanceMenu->menuAction());
 
 	// Delete the menu to free memory

@@ -32,6 +32,8 @@ AudioGrabberLinux::AudioGrabberLinux()
 	, _isRunning{ false }
 	, _captureDevice {nullptr}
 	, _sampleRate(44100)
+	, _audioThread {}
+	, _audioThreadStarted {false}
 {
 }
 
@@ -216,12 +218,15 @@ bool AudioGrabberLinux::start()
 		return false;
 	}
 
-	if (pthread_create(&_audioThread, &threadAttributes, &AudioThreadRunner, static_cast<void*>(this)) != 0)
+	const int createResult = pthread_create(&_audioThread, &threadAttributes, &AudioThreadRunner, static_cast<void*>(this));
+	pthread_attr_destroy(&threadAttributes);
+	if (createResult != 0)
 	{
 		Debug(_log, "Failed to create audio capture thread");
 		stop();
 		return false;
 	}
+	_audioThreadStarted = true;
 
 	AudioGrabber::start();
 
@@ -237,11 +242,15 @@ void AudioGrabberLinux::stop()
 
 	_isRunning.store(false, std::memory_order_release);
 
-	if (_audioThread != 0) {
-		pthread_join(_audioThread, NULL);
+	if (_audioThreadStarted) {
+		pthread_join(_audioThread, nullptr);
+		_audioThreadStarted = false;
 	}
 
-	snd_pcm_close(_captureDevice);
+	if (_captureDevice != nullptr) {
+		snd_pcm_close(_captureDevice);
+		_captureDevice = nullptr;
+	}
 
 	AudioGrabber::stop();
 }
