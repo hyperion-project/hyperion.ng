@@ -1789,7 +1789,16 @@ $(document).ready(function () {
         case "udpraw":
           validateUdpRawLedCount(hardwareLedCount);
           break;
+        case "msimysticlight":
+          validateMsiMysticLightLedCount(hardwareLedCount);
+          break;
         default:
+      }
+    });
+
+    conf_editor.watch('root.specificOptions.header', () => {
+      if (ledType === "msimysticlight") {
+        validateMsiMysticLightLedCount(conf_editor.getEditor("root.generalOptions.hardwareLedCount").getValue());
       }
     });
 
@@ -2707,6 +2716,16 @@ function validateWledLedCount(hardwareLedCount) {
           }
       }
     }
+  }
+}
+
+function validateMsiMysticLightLedCount(hardwareLedCount) {
+  // Header 1 (JRAINBOW1) takes up to 200 LEDs, header 2 (JRAINBOW2) up to 240.
+  const header = Number(conf_editor.getEditor("root.specificOptions.header")?.getValue());
+  const maxLedCount = header === 2 ? 240 : 200;
+  if (hardwareLedCount > maxLedCount) {
+    showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('conf_leds_error_hwled_gt_maxled', hardwareLedCount, maxLedCount, maxLedCount));
+    conf_editor.getEditor("root.generalOptions.hardwareLedCount").setValue(maxLedCount);
   }
 }
 
