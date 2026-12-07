@@ -182,7 +182,7 @@ void LedDevice::enable()
 	if (!_isDeviceReady && open() < 0)
 	{
 			setInError("Failed to open device", _isDeviceRecoverable);
-			QMetaObject::invokeMethod(this, "retryEnable", Qt::QueuedConnection);				
+			retryEnable();
 			return;
 	}
 
@@ -197,7 +197,7 @@ void LedDevice::enable()
 	}
 
 	trackDevice(leddevice_flow, "Enabling") << "failed - trigger retry";
-	QMetaObject::invokeMethod(this, "retryEnable", Qt::QueuedConnection);
+	retryEnable();
 }
 
 void LedDevice::retryEnable()
@@ -217,13 +217,14 @@ void LedDevice::retryEnable()
 void LedDevice::disable()
 {
 	trackDevice(leddevice_flow, "Disable") << ", current state is :" << (_isEnabled ? "enabled" : "disabled");
+	// A failed open can leave a retry pending while the device is already disabled.
+	stopEnableAttemptsTimer();
 	if (!_isEnabled)
 	{
 		return;
 	}
 
 	_isEnabled = false;
-	this->stopEnableAttemptsTimer();
 	this->stopRefreshTimer();
 
 	switchOff();
@@ -289,7 +290,7 @@ void LedDevice::stopRefreshTimer()
 
 void LedDevice::startEnableAttemptsTimer()
 {
-	if (!_isDeviceRecoverable)
+	if (!_isDeviceRecoverable || _maxEnableAttempts <= 0)
 	{
 		return;
 	}

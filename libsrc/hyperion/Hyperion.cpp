@@ -436,7 +436,7 @@ bool Hyperion::setInput(int priority, const QVector<ColorRgb>& ledColors, int ti
 		// clear effect if this call does not come from an effect
 		if (clearEffect)
 		{
-			_effectEngine->channelCleared(priority);
+			emit channelCleared(priority);
 		}
 #endif
 
@@ -478,7 +478,7 @@ bool Hyperion::setInputImage(int priority, const Image<ColorRgb>& image, int64_t
 		// clear effect if this call does not come from an effect
 		if (clearEffect)
 		{
-			_effectEngine->channelCleared(priority);
+			emit channelCleared(priority);
 		}
 #endif
 
@@ -508,7 +508,7 @@ void Hyperion::setColor(int priority, const QVector<ColorRgb>& ledColors, int ti
 	// clear effect if this call does not come from an effect
 	if (clearEffects)
 	{
-		_effectEngine->channelCleared(priority);
+		emit channelCleared(priority);
 	}
 #endif
 
@@ -579,7 +579,7 @@ bool Hyperion::clear(int priority, bool forceClearAll)
 
 #if defined(ENABLE_EFFECTENGINE)
 		// send clearall signal to the effect engine
-		_effectEngine->allChannelsCleared();
+		emit allChannelsCleared();
 #endif
 
 		isCleared = true;
@@ -589,7 +589,7 @@ bool Hyperion::clear(int priority, bool forceClearAll)
 #if defined(ENABLE_EFFECTENGINE)
 		// send clear signal to the effect engine
 		// (outside the check so the effect gets cleared even when the effect is not sending colors)
-		_effectEngine->channelCleared(priority);
+		emit channelCleared(priority);
 #endif
 
 		if (_muxer->clearInput(priority))
