@@ -411,9 +411,21 @@ void Hyperion::registerInput(int priority, hyperion::Components component, const
 	}
 }
 
+bool Hyperion::isClearedInput(int priority) const
+{
+	// A clear only marks the input; the muxer removes it on its next update. Frames an effect queued before it
+	// stopped arrive in between and would make the cleared input endless again.
+	return _muxer->hasPriority(priority) && _muxer->getInputInfo(priority).timeoutTime_ms == PriorityMuxer::REMOVE_CLEARED_PRIO;
+}
+
 bool Hyperion::setInput(int priority, const QVector<ColorRgb>& ledColors, int timeout_ms, bool clearEffect)
 {
 	if (_muxer.isNull())
+	{
+		return false;
+	}
+
+	if (!clearEffect && isClearedInput(priority))
 	{
 		return false;
 	}
@@ -452,6 +464,11 @@ bool Hyperion::setInputImage(int priority, const Image<ColorRgb>& image, int64_t
 	if (!_muxer->hasPriority(priority))
 	{
 		emit GlobalSignals::getInstance() -> globalRegRequired(priority);
+		return false;
+	}
+
+	if (!clearEffect && isClearedInput(priority))
+	{
 		return false;
 	}
 
