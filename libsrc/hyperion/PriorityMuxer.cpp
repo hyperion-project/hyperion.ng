@@ -211,7 +211,8 @@ void PriorityMuxer::registerInput(int priority, hyperion::Components component, 
 	TRACK_SCOPE_SUBCOMPONENT() << "Priority:" << priority << ",component:" << hyperion::componentToIdString(component) << ",origin:" << origin << ",owner:" << owner << ",smooth_cfg:" << smooth_cfg << ",newInput:" << newInput;
 	InputInfo& input     = _activeInputs[priority];
 	input.priority       = priority;
-	input.timeoutTime_ms = newInput ? TIMEOUT_NOT_ACTIVE_PRIO : input.timeoutTime_ms;
+	// Registering again takes back a clear that is not processed yet; the input waits for its first data again.
+	input.timeoutTime_ms = (newInput || input.timeoutTime_ms == REMOVE_CLEARED_PRIO) ? TIMEOUT_NOT_ACTIVE_PRIO : input.timeoutTime_ms;
 	input.componentId    = component;
 	input.origin         = origin;
 	input.smooth_cfg     = smooth_cfg;

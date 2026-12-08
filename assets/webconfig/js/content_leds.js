@@ -454,17 +454,23 @@ function createClassicLeds() {
     pttrv: parseInt($("#ip_cl_ptrv").val()) / 100,
   }
 
-  nonBlacklistLedArray = createClassicLedLayout(params);
+  const frameLeds = createClassicLedLayout(params);
+  const blackLeds = count => Array.from({ length: count }, () => ({ hmin: 0, hmax: 0, vmin: 0, vmax: 0 }));
+  nonBlacklistLedArray = [
+    ...blackLeds(parseInt($("#ip_cl_startPadding").val(), 10)),
+    ...frameLeds,
+    ...blackLeds(parseInt($("#ip_cl_endPadding").val(), 10))
+  ];
   finalLedArray = blackListLeds(nonBlacklistLedArray, ledBlacklist);
 
   //check led gap pos
-  if (params.ledsgpos + params.ledsglength > finalLedArray.length) {
-    var mpos = Math.max(0, finalLedArray.length - params.ledsglength);
+  if (params.ledsgpos + params.ledsglength > frameLeds.length) {
+    var mpos = Math.max(0, frameLeds.length - params.ledsglength);
     $('#ip_cl_ledsgpos').val(mpos);
   }
   //check led gap length
-  if (params.ledsglength >= finalLedArray.length) {
-    $('#ip_cl_ledsglength').val(finalLedArray.length - 1);
+  if (params.ledsglength >= frameLeds.length) {
+    $('#ip_cl_ledsglength').val(frameLeds.length - 1);
   }
 
   createLedPreview(finalLedArray);

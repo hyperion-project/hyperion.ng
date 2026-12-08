@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Black border detector: option to keep LED mapping at original position (#2089)
 - Windows DDA Grabber: Support "All Displays" grabbing (#1989)
 - Support for the addressable RGB headers of **MSI motherboards** with a Mystic Light USB controller (per-LED mode, the board is detected automatically)
+- LED Layout: Classic layout can leave LEDs at the start and end of the strip unmapped, so the frame starts at its physical position
 ---
 
 ### 🔧 Changed
@@ -52,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - QT grabber (Windows): Readdress Mouse/LED flickering (#2085)
   - DDA Grabber (Windows): Grabber enters permanent error state when primary display wakes after secondary display (#2031)
   - Logger - Flush each log line written to stdout, so informational messages reach the systemd journal immediately
+  - Effects - Stopping an effect no longer leaves the LEDs frozen on its last frame, and an effect restarted right after a stop runs
   - Hyperion - A FlatBuffer client that disconnects while Hyperion stops no longer crashes the daemon (SIGSEGV in EffectEngine::channelCleared)
   - LedDevice - Disabling the device cancels a pending enable retry, so the retry cannot reopen a device that was switched off
 

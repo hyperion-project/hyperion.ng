@@ -552,6 +552,13 @@ signals:
 
 private:
 
+	///
+	/// Whether the input at the given priority is an effect that is cleared and waits for the muxer to remove it.
+	///
+	/// @param priority The priority of the input
+	///
+	bool isClearedEffectInput(int priority) const;
+
 	void updateLedColorAdjustment(int ledCount, const QJsonObject& colors);
 	void updateLedLayout(const QJsonArray& ledLayout);
 

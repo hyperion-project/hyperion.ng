@@ -39,6 +39,16 @@
 					"type": "integer",
 					"default": 0
 				},
+				"startPadding": {
+					"type": "integer",
+					"minimum": 0,
+					"default": 0
+				},
+				"endPadding": {
+					"type": "integer",
+					"minimum": 0,
+					"default": 0
+				},
 				"reverse": {
 					"type": "boolean",
 					"default": false
