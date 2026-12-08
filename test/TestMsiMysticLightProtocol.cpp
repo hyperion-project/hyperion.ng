@@ -75,4 +75,13 @@ int main()
 	assert((single == Frame{0x53, 0x25, 4, 1, 0, 160, 120, 80}));
 	assert(encodeFrame(Config{150, 1, 0, 2500}, white) == blackFrame(1));
 	assert(encodeFrame(Config{150, 1, 80, 150}, white) == blackFrame(1));
+
+	const auto ruler = rulerColors<Rgb>();
+	assert(ruler[8].red == 24 && ruler[8].green == 24 && ruler[8].blue == 24);
+	assert(ruler[9].red == 255 && ruler[9].green == 0 && ruler[9].blue == 0);
+	assert(ruler[49].red == 0 && ruler[49].blue == 255 && ruler[199].blue == 255 && ruler[239].red == 255);
+	// All 200 positions of header 1 stay below the default current limit.
+	const Frame rulerFrame = encodeFrame(Config{200, 1, 80, 2500}, ruler);
+	assert(rulerFrame[5] == 19 && rulerFrame[5 + 9 * 3] == 204 && rulerFrame[5 + 49 * 3 + 2] == 204);
+	assert(rulerFrame[5 + 199 * 3 + 2] == 204 && rulerFrame[5 + 200 * 3] == 0);
 }

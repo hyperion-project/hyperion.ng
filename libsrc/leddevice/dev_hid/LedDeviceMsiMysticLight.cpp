@@ -6,10 +6,15 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 
+#include <utils/WaitTime.h>
+
 using namespace msimysticlight;
 
 namespace
 {
+// Shorter than the 7 s the web UI waits for the reply.
+constexpr std::chrono::milliseconds IdentifyTime{5000};
+
 uint16_t boardIdOf(const hid_device_info& device)
 {
 	return boardId(device.vendor_id, device.product_id,
@@ -52,10 +57,23 @@ QJsonObject LedDeviceMsiMysticLight::discover(const QJsonObject& /*params*/)
 		for (const hid_device_info* device = deviceList; device != nullptr; device = device->next)
 		{
 			// The controller is a Generic Desktop collection. The Linux libusb backend reports no usage page here.
+			const uint16_t id = boardIdOf(*device);
+			const Board* const board = findBoard(id);
 			if (device->path != nullptr && (device->usage_page == 0 || device->usage_page == 0x0001) &&
-				findBoard(boardIdOf(*device)) != nullptr)
+				board != nullptr)
 			{
-				devices.append(hidDeviceInfoToJson(*device));
+				QJsonObject maxLedCounts;
+				for (int header = 1; header <= 2; ++header)
+				{
+					if (hasHeader(*board, header))
+					{
+						maxLedCounts.insert(QString::number(header), MaxHeaderLeds[header - 1]);
+					}
+				}
+				QJsonObject properties = hidDeviceInfoToJson(*device);
+				properties.insert("board", boardName(id));
+				properties.insert("maxLedCounts", maxLedCounts);
+				devices.append(properties);
 			}
 		}
 		hid_free_enumeration(deviceList);
@@ -148,6 +166,8 @@ int LedDeviceMsiMysticLight::open()
 
 	Settings settings{};
 	std::copy_n(received.begin(), settings.size(), settings.begin());
+	_boardSettings = settings;
+	_boardSettings.back() = 0; // Keep a restore out of flash.
 	selectDirectMode(settings, _config);
 	if (!send(settings) || !send(blackFrame(_config.header)))
 	{
@@ -160,6 +180,33 @@ int LedDeviceMsiMysticLight::open()
 		QSTRING_CSTR(boardName(id)), QSTRING_CSTR(_devicePath), _config.header, _config.ledCount,
 		_config.brightness, QSTRING_CSTR(currentLimit));
 	return 0;
+}
+
+void LedDeviceMsiMysticLight::identify(const QJsonObject& params)
+{
+	if (!init(params))
+	{
+		return;
+	}
+	Info(_log, "Identify %s: all LEDs of header %d, every 10th red, every 50th blue",
+		QSTRING_CSTR(_activeDeviceType), _config.header);
+	if (open() < 0)
+	{
+		return;
+	}
+
+	Config ruler = _config;
+	ruler.ledCount = MaxHeaderLeds[_config.header - 1];
+	if (send(encodeFrame(ruler, rulerColors<ColorRgb>())))
+	{
+		wait(IdentifyTime);
+	}
+	// Hand the header back to the effect the board ran before.
+	if (!send(blackFrame(_config.header)) || !send(_boardSettings))
+	{
+		Warning(_log, "Failed to restore the MSI Mystic Light settings: %s", QSTRING_CSTR(hidError(_deviceHandle)));
+	}
+	close();
 }
 
 template<size_t Size>

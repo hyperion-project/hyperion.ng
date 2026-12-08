@@ -18,9 +18,17 @@ public:
 	static LedDevice* construct(const QJsonObject& deviceConfig);
 
 	///
-	/// @brief Lists the Mystic Light controllers of supported boards.
+	/// @brief Lists the Mystic Light controllers of supported boards, with the board name and
+	/// the maximum LED count of each addressable header the board has.
 	///
 	QJsonObject discover(const QJsonObject& params) override;
+
+	///
+	/// @brief Lights every position of the configured header for a few seconds, every 10th LED red
+	/// and every 50th blue, so that the end of the strip shows its LED count. Then the header
+	/// returns to the board's own effect.
+	///
+	void identify(const QJsonObject& params) override;
 
 protected:
 	bool init(const QJsonObject& deviceConfig) override;
@@ -34,6 +42,7 @@ private:
 	int fail(const QString& message, bool isRecoverable = true);
 
 	msimysticlight::Config _config{};
+	msimysticlight::Settings _boardSettings{};
 	QString _output;
 	std::chrono::steady_clock::time_point _nextReport{};
 };

@@ -263,4 +263,29 @@ Frame encodeFrame(const Config& config, const Colors& colors)
 	}
 	return frame;
 }
+
+// Identification pattern: every position of a header lit, so the end of the strip shows its
+// LED count. Every 10th LED is red and every 50th blue, the others are dim white.
+template<typename Color>
+std::array<Color, 240> rulerColors()
+{
+	std::array<Color, 240> colors{};
+	for (size_t i = 0; i < colors.size(); ++i)
+	{
+		const size_t position = i + 1;
+		if (position % 50 == 0)
+		{
+			colors[i] = Color{0, 0, 255};
+		}
+		else if (position % 10 == 0)
+		{
+			colors[i] = Color{255, 0, 0};
+		}
+		else
+		{
+			colors[i] = Color{24, 24, 24};
+		}
+	}
+	return colors;
+}
 }

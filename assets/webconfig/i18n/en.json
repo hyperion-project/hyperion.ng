@@ -709,6 +709,7 @@
   "edt_dev_spec_msimysticlight_header1": "JRAINBOW1 / JARGB_V2_1 (up to 200 LEDs)",
   "edt_dev_spec_msimysticlight_header2": "JRAINBOW2 / JARGB_V2_2 (up to 240 LEDs)",
   "edt_dev_spec_msimysticlight_header_title": "Addressable RGB header",
+  "edt_dev_spec_msimysticlight_header_unavailable": "$1 has no addressable header $2. Header $3 is selected instead.",
   "edt_dev_spec_multicastGroup_title": "Multicast group",
   "edt_dev_spec_networkDeviceName_title": "Network device name",
   "edt_dev_spec_networkDevicePort_title": "Port",

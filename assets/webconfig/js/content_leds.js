@@ -25,6 +25,8 @@ var devRPiGPIO = ['piblaster'];
 var devNET = ['atmoorb', 'cololight', 'fadecandy', 'homeassistant', 'philipshue', 'nanoleaf', 'razer', 'tinkerforge', 'tpm2net', 'udpe131', 'udpartnet', 'udpddp', 'udph801', 'udpraw', 'wled', 'yeelight'];
 var devSerial = ['adalight', 'dmx', 'atmo', 'sedu', 'skydimo', 'tpm2', 'karate'];
 var devHID = ['hyperionusbasp', 'lightpack', 'msimysticlight', 'paintpack', 'rawhid', 'robobloq'];
+// MSI Mystic Light controllers from the last discovery, with their headers' maximum LED counts.
+var msiMysticLightControllers = [];
 
 var infoTextDefault = '<span>' + $.i18n("conf_leds_device_info_log") + ' </span><a href="" onclick="SwitchToMenuItem(\'MenuItemLogging\')" style="cursor:pointer">' + $.i18n("main_menu_logging_token") + '</a>';
 
@@ -1265,6 +1267,8 @@ $(document).ready(function () {
         case "msimysticlight": {
           const output = conf_editor.getEditor("root.specificOptions.output").getValue();
           if (output !== "" && output !== "NONE" && output !== "SELECT") {
+            // A configured Mystic Light device would overwrite the identification pattern.
+            canIdentify = window.serverConfig.device.type !== "msimysticlight";
             canSave = true;
           }
         }
@@ -1796,11 +1800,13 @@ $(document).ready(function () {
       }
     });
 
-    conf_editor.watch('root.specificOptions.header', () => {
+    const revalidateMsiMysticLight = () => {
       if (ledType === "msimysticlight") {
         validateMsiMysticLightLedCount(conf_editor.getEditor("root.generalOptions.hardwareLedCount").getValue());
       }
-    });
+    };
+    conf_editor.watch('root.specificOptions.header', revalidateMsiMysticLight);
+    conf_editor.watch('root.specificOptions.output', revalidateMsiMysticLight);
 
     conf_editor.watch('root.specificOptions.entityIds', () => {
       var entityIds = conf_editor.getEditor("root.specificOptions.entityIds").getValue();
@@ -1922,6 +1928,7 @@ $(document).ready(function () {
         }
         break;
 
+      case "msimysticlight":
       case "robobloq":
         params = Object.assign(
           {},
@@ -2286,6 +2293,7 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
       else {
         // The device finds its controller itself when the output is "auto".
         if (ledType === "msimysticlight") {
+          msiMysticLightControllers = discoveryInfo.devices;
           enumVals.push("auto");
           enumTitleVals.push($.i18n('edt_conf_enum_automatic'));
         }
@@ -2293,6 +2301,9 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
           enumVals.push(device.path);
 
           let title = device.product || device.manufacturer || "HID";
+          if (device.board) {
+            title = device.board + " " + title;
+          }
           if (device.serialNumber) {
             title += " - " + device.serialNumber;
           }
@@ -2720,9 +2731,26 @@ function validateWledLedCount(hardwareLedCount) {
 }
 
 function validateMsiMysticLightLedCount(hardwareLedCount) {
-  // Header 1 (JRAINBOW1) takes up to 200 LEDs, header 2 (JRAINBOW2) up to 240.
-  const header = Number(conf_editor.getEditor("root.specificOptions.header")?.getValue());
-  const maxLedCount = header === 2 ? 240 : 200;
+  const headerEditor = conf_editor.getEditor("root.specificOptions.header");
+  if (!headerEditor) {
+    return;
+  }
+  const output = conf_editor.getEditor("root.specificOptions.output")?.getValue();
+  // "auto" opens the first controller found.
+  const controller = output === "auto" ? msiMysticLightControllers[0] : msiMysticLightControllers.find(device => device.path === output);
+  // Without a discovered controller, header 1 (JRAINBOW1) takes up to 200 LEDs, header 2 (JRAINBOW2) up to 240.
+  const maxLedCounts = controller?.maxLedCounts || { "1": 200, "2": 240 };
+
+  let header = Number(headerEditor.getValue());
+  if (!(header in maxLedCounts)) {
+    const fallback = Number(Object.keys(maxLedCounts)[0]);
+    showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('edt_dev_spec_msimysticlight_header_unavailable', controller?.board, header, fallback));
+    header = fallback;
+    headerEditor.setValue(header);
+    return; // Changing the header validates again.
+  }
+
+  const maxLedCount = maxLedCounts[header];
   if (hardwareLedCount > maxLedCount) {
     showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('conf_leds_error_hwled_gt_maxled', hardwareLedCount, maxLedCount, maxLedCount));
     conf_editor.getEditor("root.generalOptions.hardwareLedCount").setValue(maxLedCount);
