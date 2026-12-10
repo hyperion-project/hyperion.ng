@@ -502,6 +502,9 @@ protected:
 	/// Is the device in error state, but is retries might resolve the situation?
 	bool _isDeviceRecoverable;
 
+	/// Was the device's last error reported as recoverable?
+	bool _isLastErrorRecoverable;
+
 	/// Timestamp of last write
 	QDateTime _lastWriteTime;
 
