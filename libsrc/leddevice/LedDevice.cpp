@@ -65,6 +65,7 @@ LedDevice::LedDevice(const QJsonObject& deviceConfig, QObject* parent)
 	, _isOn(false)
 	, _isDeviceInError(false)
 	, _isDeviceRecoverable(false)
+	, _isLastErrorRecoverable(false)
 	, _lastWriteTime(QDateTime::currentDateTime())
 	, _enableAttemptsTimer(nullptr)
 	, _enableAttemptTimerInterval(DEFAULT_ENABLE_ATTEMPTS_INTERVAL)
@@ -148,6 +149,7 @@ void LedDevice::setInError(const QString& errorMsg, bool isRecoverable)
 	_isDeviceInError = true;
 	_isDeviceReady = false;
 	_isEnabled = false;
+	_isLastErrorRecoverable = isRecoverable;
 	this->stopRefreshTimer();
 
 	if (isRecoverable)
@@ -549,6 +551,9 @@ bool LedDevice::switchOn()
 		return true;
 	}
 
+	// Switched on while enabled, e.g. when a source becomes available again (not from enable())
+	const bool wasEnabled = _isEnabled;
+
 	if (_isDeviceReady)
 	{
 		Info(_log, "Switching device %s ON", QSTRING_CSTR(_activeDeviceType));
@@ -566,6 +571,14 @@ bool LedDevice::switchOn()
 		}
 	}
 	emit isOnChanged(_isOn);
+
+	// A recoverable error while switching on an enabled device (e.g. a network timeout) has
+	// disabled it. Nothing would enable it again, so retry as enable() does on failure.
+	// When called from enable(), enable() schedules the retry itself.
+	if (wasEnabled && !_isOn && _isDeviceInError && _isLastErrorRecoverable)
+	{
+		retryEnable();
+	}
 
 	return _isOn;
 }
