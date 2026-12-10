@@ -51,6 +51,9 @@ if(ENABLE_X11)
 	target_link_libraries(test_x11performance ${X11_LIBRARIES} Qt${QT_VERSION_MAJOR}::Widgets hyperion-utils)
 endif(ENABLE_X11)
 
+add_executable(test_leddevice_switchon_retry TestLedDeviceSwitchOnRetry.cpp)
+link_to_hyperion(test_leddevice_switchon_retry)
+
 add_executable(test_versions TestVersions.cpp)
 target_link_libraries(test_versions Qt${QT_VERSION_MAJOR}::Core)
 
