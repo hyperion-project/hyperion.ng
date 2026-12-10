@@ -16,32 +16,81 @@
 
 namespace {
 
-QByteArray resolveMimeType(const QString &fileName, const QMimeDatabase *mimeDb)
+QByteArray fallbackMimeTypeForExtension(const QString &suffix)
 {
-	const QMimeType mime = mimeDb->mimeTypeForFile(fileName);
-
-	#if ((QT_VERSION >= QT_VERSION_CHECK(5, 15, 0) && QT_VERSION < QT_VERSION_CHECK(5, 15, 11)) || \
-		 (QT_VERSION >= QT_VERSION_CHECK(6, 2, 0) && QT_VERSION < QT_VERSION_CHECK(6, 5, 0)))
-	// Workaround https://bugreports.qt.io/browse/QTBUG-97392 for affected Qt versions
-	if (mime.name() == QStringLiteral("application/x-extension-html"))
+	if (suffix == QStringLiteral("html") || suffix == QStringLiteral("htm"))
 	{
-		return QByteArrayLiteral("text/html");
+		return QByteArrayLiteral("text/html; charset=utf-8");
 	}
-	#endif
-
-	const QByteArray mimeName = mime.name().toLocal8Bit();
-	if (mime.isValid() && !mime.isDefault() && !mimeName.isEmpty())
+	if (suffix == QStringLiteral("css"))
 	{
-		return mimeName;
+		return QByteArrayLiteral("text/css; charset=utf-8");
 	}
-
-	const QString suffix = QFileInfo(fileName).suffix().toLower();
 	if (suffix == QStringLiteral("js") || suffix == QStringLiteral("mjs") || suffix == QStringLiteral("cjs"))
 	{
-		return QByteArrayLiteral("text/javascript");
+		return QByteArrayLiteral("text/javascript; charset=utf-8");
+	}
+	if (suffix == QStringLiteral("json") || suffix == QStringLiteral("map"))
+	{
+		return QByteArrayLiteral("application/json; charset=utf-8");
+	}
+	if (suffix == QStringLiteral("svg"))
+	{
+		return QByteArrayLiteral("image/svg+xml");
+	}
+	if (suffix == QStringLiteral("png"))
+	{
+		return QByteArrayLiteral("image/png");
+	}
+	if (suffix == QStringLiteral("jpg") || suffix == QStringLiteral("jpeg"))
+	{
+		return QByteArrayLiteral("image/jpeg");
+	}
+	if (suffix == QStringLiteral("gif"))
+	{
+		return QByteArrayLiteral("image/gif");
+	}
+	if (suffix == QStringLiteral("ico"))
+	{
+		return QByteArrayLiteral("image/x-icon");
+	}
+	if (suffix == QStringLiteral("woff"))
+	{
+		return QByteArrayLiteral("font/woff");
+	}
+	if (suffix == QStringLiteral("woff2"))
+	{
+		return QByteArrayLiteral("font/woff2");
 	}
 
 	return QByteArrayLiteral("application/octet-stream");
+}
+
+QByteArray resolveMimeType(const QString &fileName, const QMimeDatabase *mimeDb)
+{
+	if (mimeDb != nullptr)
+	{
+		const QMimeType mime = mimeDb->mimeTypeForFile(fileName, QMimeDatabase::MatchExtension);
+
+		#if ((QT_VERSION >= QT_VERSION_CHECK(5, 15, 0) && QT_VERSION < QT_VERSION_CHECK(5, 15, 11)) || \
+			 (QT_VERSION >= QT_VERSION_CHECK(6, 2, 0) && QT_VERSION < QT_VERSION_CHECK(6, 5, 0)))
+		// Workaround https://bugreports.qt.io/browse/QTBUG-97392 for affected Qt versions
+		if (mime.name() == QStringLiteral("application/x-extension-html"))
+		{
+			return QByteArrayLiteral("text/html; charset=utf-8");
+		}
+		#endif
+
+		const QByteArray mimeName = mime.name().toLocal8Bit();
+		if (mime.isValid() && !mime.isDefault() && !mimeName.isEmpty() &&
+			mime.name() != QStringLiteral("application/octet-stream"))
+		{
+			return mimeName;
+		}
+	}
+
+	const QString suffix = QFileInfo(fileName).suffix().toLower();
+	return fallbackMimeTypeForExtension(suffix);
 }
 }
 
