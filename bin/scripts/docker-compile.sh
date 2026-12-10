@@ -102,13 +102,23 @@ check_distribution() {
 
 set -e
 
-# This script should run as the regular host user, not through sudo.
-# The container is started with the same UID/GID so bind-mounted files
-# remain owned by the user who invoked the script.
+# This script should run as a regular host user on multi-user systems, not as root
+# or through sudo. On root-only systems (e.g. LibreELEC) where no regular
+# non-root user exists, running as root is allowed.
+has_regular_user() {
+    [ -r /etc/passwd ] && awk -F: '$3 >= 1000 && $3 < 65534 && $7 !~ /(nologin|false)$/ { found=1; exit } END { exit !found }' /etc/passwd
+}
+
 if [ "$(id -u)" -eq 0 ]; then
-    echo "Error: do not run this script as root or with sudo." >&2
-    echo "Run it as your normal user, who must have access to the Docker daemon." >&2
-    exit 1
+    if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != "root" ]; then
+        echo "Error: do not run this script with sudo." >&2
+        echo "Run it as your normal user, who must have access to the Docker daemon." >&2
+        exit 1
+    elif has_regular_user; then
+        echo "Error: do not run this script as root or with sudo." >&2
+        echo "Run it as your normal user, who must have access to the Docker daemon." >&2
+        exit 1
+    fi
 fi
 
 # Do not silently escalate Docker commands. Configure Docker group access instead.
@@ -283,6 +293,10 @@ CURRENT_UID=$(id -u)
 CURRENT_USER=$(id -un)
 check_output_ownership() {
     output_path="$1"
+
+    if [ "$CURRENT_UID" -eq 0 ]; then
+        return 0
+    fi
 
     if [ -e "$output_path" ]; then
         if ! foreign_path=$(find "$output_path" -xdev ! -uid "$CURRENT_UID" -print -quit); then
