@@ -24,6 +24,7 @@ EffectEngine::EffectEngine(const QSharedPointer<Hyperion>& hyperionInstance)
 	, _log(nullptr)
 	, _effectFileHandlerWeak(EffectFileHandler::getInstance())
 {
+	_remainingEffects = 0;
 	QString subComponent{ "__" };
 
 	QSharedPointer<Hyperion> hyperion = _hyperionWeak.toStrongRef();

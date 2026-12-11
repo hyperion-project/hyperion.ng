@@ -2,11 +2,11 @@
 
 #include <mutex>
 
-#include <QtGlobal>
-#include <QThread>
+#include <QDebug>
 #include <QDir>
 #include <QEventLoop>
-#include <QDebug>
+#include <QThread>
+#include <QtGlobal>
 
 #include <leddevice/LedDevice.h>
 #include <leddevice/LedDeviceFactory.h>
@@ -19,18 +19,18 @@
 #include <utils/JsonUtils.h>
 #include <utils/ThreadUtils.h>
 
-LedDeviceRegistry LedDeviceWrapper::_ledDeviceMap {};
+LedDeviceRegistry LedDeviceWrapper::_ledDeviceMap{};
 static std::once_flag initFlag;
 
 LedDeviceWrapper::LedDeviceWrapper(const QSharedPointer<Hyperion>& hyperionInstance)
-	: QObject()
-	, _log(nullptr)
-	, _hyperionWeak(hyperionInstance)
-	, _ledDevice(nullptr)
-	, _isEnabled(false)
-	, _isOn(false)
+    : QObject()
+    , _log(nullptr)
+    , _hyperionWeak(hyperionInstance)
+    , _ledDevice(nullptr)
+    , _isEnabled(false)
+    , _isOn(false)
 {
-	QString subComponent{ "__" };
+	QString subComponent{"__"};
 
 	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
@@ -48,33 +48,40 @@ LedDeviceWrapper::~LedDeviceWrapper()
 	TRACK_SCOPE_SUBCOMPONENT();
 }
 
-void LedDeviceWrapper::createLedDevice(const QJsonObject& config)
+bool LedDeviceWrapper::createLedDevice(const QJsonObject& config)
 {
-	if (_ledDevice != nullptr)
+	if (_ledDeviceThread && _ledDeviceThread->isRunning())
 	{
 		stopDevice();
+		if (_ledDeviceThread->isRunning())
+		{
+			Error(_log, "Cannot replace LED device while its thread is still running");
+			return false;
+		}
 	}
 
 	_ledDeviceThread.reset(new QThread());
 	_ledDeviceThread->setObjectName("LedDeviceThread");
-	_ledDevice.reset(LedDeviceFactory::construct(config));
+	_ledDevice = LedDeviceFactory::construct(config);
 	_ledDevice->setLogger(_log);
 
 	_ledDevice->moveToThread(_ledDeviceThread.get());
 
+	connect(_ledDeviceThread.get(), &QThread::finished, _ledDevice.get(), &QObject::deleteLater);
 	connect(_ledDeviceThread.get(), &QThread::started, _ledDevice.get(), &LedDevice::start);
 	connect(this, &LedDeviceWrapper::updateLeds, _ledDevice.get(), &LedDevice::updateLeds);
 	connect(this, &LedDeviceWrapper::switchOn, _ledDevice.get(), &LedDevice::switchOn);
 	connect(this, &LedDeviceWrapper::switchOff, _ledDevice.get(), &LedDevice::switchOff);
 	connect(this, &LedDeviceWrapper::enable, _ledDevice.get(), &LedDevice::enable);
 	connect(this, &LedDeviceWrapper::disable, _ledDevice.get(), &LedDevice::disable);
-	connect(this, &LedDeviceWrapper::stop, _ledDevice.get(), &LedDevice::stop );
+	connect(this, &LedDeviceWrapper::stop, _ledDevice.get(), &LedDevice::stop);
 
-	//Handle LED-device state changes
+	// Handle LED-device state changes
 	connect(_ledDevice.get(), &LedDevice::isEnabledChanged, this, &LedDeviceWrapper::onIsEnabledChanged);
 	connect(_ledDevice.get(), &LedDevice::isOnChanged, this, &LedDeviceWrapper::onIsOnChanged);
 
 	_ledDeviceThread->start();
+	return true;
 }
 
 void LedDeviceWrapper::handleComponentState(hyperion::Components component, bool state)
@@ -95,6 +102,12 @@ void LedDeviceWrapper::handleComponentState(hyperion::Components component, bool
 
 void LedDeviceWrapper::onIsEnabledChanged(bool isEnabled)
 {
+	if (sender() != _ledDevice.get() || _ledDevice.isNull())
+	{
+		TRACK_SCOPE_SUBCOMPONENT_CATEGORY(leddevice_flow) << "Ignoring isEnabledChanged signal from unknown sender";
+		return;
+	}
+
 	if (_isEnabled == isEnabled)
 	{
 		TRACK_SCOPE_SUBCOMPONENT_CATEGORY(leddevice_flow) << "Device is already in the correct state. It is" << (_isEnabled ? "enabled" : "disabled");
@@ -113,6 +126,12 @@ void LedDeviceWrapper::onIsEnabledChanged(bool isEnabled)
 
 void LedDeviceWrapper::onIsOnChanged(bool isOn)
 {
+	if (sender() != _ledDevice.get() || _ledDevice.isNull())
+	{
+		TRACK_SCOPE_SUBCOMPONENT_CATEGORY(leddevice_flow) << "Ignoring isOnChanged signal from unknown sender";
+		return;
+	}
+
 	if (_isOn == isOn)
 	{
 		TRACK_SCOPE_SUBCOMPONENT_CATEGORY(leddevice_flow) << "Device is already in the correct state. It is" << (_isOn ? "on" : "off");
@@ -136,21 +155,32 @@ void LedDeviceWrapper::stopDevice()
 {
 	Debug(_log, "Stop LED-Device service");
 
-	//Disable updates to the LedDevice
-	disconnect(this, &LedDeviceWrapper::updateLeds, _ledDevice.get(), &LedDevice::updateLeds);
-	disconnect(this, &LedDeviceWrapper::switchOff, _ledDevice.get(), &LedDevice::switchOff);
-	disconnect(this, &LedDeviceWrapper::disable, _ledDevice.get(), &LedDevice::disable);
-	disconnect(this, &LedDeviceWrapper::enable, _ledDevice.get(), &LedDevice::enable);
-	disconnect(this, &LedDeviceWrapper::switchOn, _ledDevice.get(), &LedDevice::switchOn);
+	if (_ledDevice)
+	{
+		disconnect(this, &LedDeviceWrapper::updateLeds, _ledDevice.get(), &LedDevice::updateLeds);
+		disconnect(this, &LedDeviceWrapper::switchOff, _ledDevice.get(), &LedDevice::switchOff);
+		disconnect(this, &LedDeviceWrapper::disable, _ledDevice.get(), &LedDevice::disable);
+		disconnect(this, &LedDeviceWrapper::enable, _ledDevice.get(), &LedDevice::enable);
+		disconnect(this, &LedDeviceWrapper::switchOn, _ledDevice.get(), &LedDevice::switchOn);
+	}
 
-	// Stop the LedDevice and wait for it to be done
-	safeShutdownThread(
-		_ledDevice.get(),
-		_ledDeviceThread.get(),
-		&LedDevice::isStopped,
-		&LedDevice::stop,
-		5000 // 5 second timeout
-	);
+	if (!safeShutdownThreadAndDeleteWorker(
+	        _ledDevice,
+	        _ledDeviceThread.get(),
+	        &LedDevice::isStopped,
+	        &LedDevice::stop,
+	        5000))
+	{
+		Error(_log, "LED-Device service did not stop cleanly");
+		return;
+	}
+
+	_isEnabled = false;
+	_isOn = false;
+	if (auto hyperion = _hyperionWeak.toStrongRef())
+	{
+		hyperion->setNewComponentState(hyperion::COMP_LEDDEVICE, false);
+	}
 
 	Debug(_log, "LED-Device service stopped");
 	emit isStopped();
@@ -196,9 +226,8 @@ bool LedDeviceWrapper::isOn() const
 
 void LedDeviceWrapper::initializeDeviceMap()
 {
-	std::call_once(initFlag, []() 
-	{
-		// Initialize the map once
+	std::call_once(initFlag, []() {
+	// Initialize the map once
 #define REGISTER(className) _ledDeviceMap.insert(QString(#className).toLower(), LedDevice##className::construct);
 
 #include "LedDevice_register.cpp"
@@ -223,13 +252,13 @@ QJsonObject LedDeviceWrapper::getLedDeviceSchemas()
 	QJsonObject result;
 	QJsonObject schemaJson;
 
-	for(QString &item : dir.entryList())
+	for (QString& item : dir.entryList())
 	{
 		QString const schemaFile = dir.filePath(item);
 		QString const devName = item.remove("schema-");
 
 		QString data;
-		if(!FileUtils::readFile(schemaFile, data, Logger::getInstance("LEDDEVICE")))
+		if (!FileUtils::readFile(schemaFile, data, Logger::getInstance("LEDDEVICE")))
 		{
 			Error(Logger::getInstance("LEDDEVICE"), "Failed to read LED device schema: %s", QSTRING_CSTR(item));
 			qFatal("Failed to read LED device schema: %s", QSTRING_CSTR(item));
@@ -240,7 +269,7 @@ QJsonObject LedDeviceWrapper::getLedDeviceSchemas()
 		if (!parsingSuccess)
 		{
 			Error(Logger::getInstance("LEDDEVICE"), "LED device schema '%s' is invalid", QSTRING_CSTR(item));
-			for (const auto &errorMessage : errorList)
+			for (const auto& errorMessage : errorList)
 			{
 				Error(Logger::getInstance("LEDDEVICE"), "JSON parse error: %s ", QSTRING_CSTR(errorMessage));
 			}

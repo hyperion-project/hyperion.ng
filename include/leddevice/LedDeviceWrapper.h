@@ -7,6 +7,7 @@
 #include <utils/Components.h>
 
 #include <QScopedPointer>
+#include <QPointer>
 #include <QWeakPointer>
 
 class LedDevice;
@@ -27,8 +28,9 @@ public:
 	///
 	/// @brief Constructs a new LedDevice, moves to thread and starts
 	/// @param config  With the given configuration
+	/// @return False if the previous device could not be stopped
 	///
-	void createLedDevice(const QJsonObject& config);
+	bool createLedDevice(const QJsonObject& config);
 
 	///
 	/// @brief Get all available device schemas
@@ -165,7 +167,7 @@ private:
 	QWeakPointer<Hyperion> _hyperionWeak;
 
 	// Pointer to the current LED-device & its thread
-	QScopedPointer<LedDevice, QScopedPointerDeleteLater> _ledDevice;
+	QPointer<LedDevice> _ledDevice;
 	QScopedPointer<QThread> _ledDeviceThread;
 
 	// 	LED-Device's states

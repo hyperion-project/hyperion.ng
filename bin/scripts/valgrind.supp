@@ -1,0 +1,10 @@
+# ALSA keeps its parsed configuration in a process-wide cache (snd_config_update_ref)
+# until the process exits. Valgrind reports it as "possibly lost"; it is not a leak.
+{
+   alsa_global_config_cache
+   Memcheck:Leak
+   match-leak-kinds: possible,reachable
+   ...
+   fun:snd_config_update_r
+   ...
+}

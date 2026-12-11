@@ -152,7 +152,10 @@ void Hyperion::start()
 	connect(this, &Hyperion::compStateChangeRequest, _ledDeviceWrapper.get(), &LedDeviceWrapper::handleComponentState);
 	connect(this, &Hyperion::ledDeviceData, _ledDeviceWrapper.get(), &LedDeviceWrapper::updateLeds);
 
-	_ledDeviceWrapper->createLedDevice(ledDeviceSettings);
+	if (!_ledDeviceWrapper->createLedDevice(ledDeviceSettings))
+	{
+		Error(_log, "Failed to create LED device");
+	}
 
 	// listen for suspend/resume, idle requests to perform core activation/deactivation actions
 	connect(this, &Hyperion::suspendRequest, this, &Hyperion::setSuspend);
@@ -260,7 +263,11 @@ void Hyperion::handleSettingsUpdate(settings::type type, const QJsonDocument& co
 		QJsonObject const deviceConfig = config.object();
 
 		// Recreate LED-Device with new configuration
-		_ledDeviceWrapper->createLedDevice(deviceConfig);
+		if (!_ledDeviceWrapper->createLedDevice(deviceConfig))
+		{
+			Error(_log, "Failed to replace LED device");
+			return;
+		}
 		_hwLedCount = _ledDeviceWrapper->getLedCount();
 		_colorOrder = _ledDeviceWrapper->getColorOrder();
 
