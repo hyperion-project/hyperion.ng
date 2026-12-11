@@ -128,6 +128,10 @@ sudo dnf install ninja-build python3-devel qt-devel qt6-qtbase-devel qt6-qtseria
 ```
 After installing the dependencies, you can continue with the compile instructions later on this page (the more detailed way..).
 
+## LibreElec
+
+See [Compile How-To under LibreElec.md](CompileHowToUnderLibreElec.md).
+
 ## macOS
 To install on OS X you either need [Homebrew](https://brew.sh/) or [Macport](https://www.macports.org/) but Homebrew is the recommended way to install the packages. To use Homebrew, XCode is required as well, use `brew doctor` to check your install.
 

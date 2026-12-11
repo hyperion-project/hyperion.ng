@@ -23,8 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - V4l2-Grabber app: Support to override brightness, contrast, saturation, hue controls via options, plus setting default controls (#2077)
 - Black border detector: option to keep LED mapping at original position (#2089)
 - Windows DDA Grabber: Support "All Displays" grabbing (#1989)
-- Support for the addressable RGB headers of **MSI motherboards** with a Mystic Light USB controller (per-LED mode, the board is detected automatically)
-- LED Layout: Classic layout can leave LEDs at the start and end of the strip unmapped, so the frame starts at its physical position
+- Support for the addressable RGB headers of **MSI motherboards** with a Mystic Light USB controller (per-LED mode, the board is detected automatically) - _Thanks to @dnehring7_
+- LED Layout: Classic layout can leave LEDs at the start and end of the strip unmapped, so the frame starts at its physical position - _Thanks to @dnehring7_
 ---
 
 ### 🔧 Changed
@@ -38,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - EffectEngine - Follow-up Python C-API null-pointer and stability fixes (#2011)
   - EffectFileHandler - Path traversal vulnerability when saving user-defined effects (#2011)
   - Effect scripts: Minor stability and style fixes in `pacman.py`, `traces.py`, `trails.py`(#2011)
-  - WebUI - Return a valid Content-Type for static assets to prevent module loading failures
+  - WebUI - Return a valid Content-Type for static assets to prevent module loading failures. Handle OS without Mime-Type database.
   - WebUI - Explain why a password change is blocked, including authorization failures and the need to change the default password before using the API
   - MdnsBrowser compile errors when ENABLE_MDNS is false (#2024)
   - LinearColorSmoothing - fix incorrect output interval calculation, fix handling for update frequency >= 1000Hz
@@ -52,10 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - QT grabber (Windows): saved input "All Displays" is overwritten by "Initialized display 0" during startup (#2065)
   - QT grabber (Windows): Readdress Mouse/LED flickering (#2085)
   - DDA Grabber (Windows): Grabber enters permanent error state when primary display wakes after secondary display (#2031)
-  - Logger - Flush each log line written to stdout, so informational messages reach the systemd journal immediately
-  - Effects - Stopping an effect no longer leaves the LEDs frozen on its last frame, and an effect restarted right after a stop runs
-  - Hyperion - A FlatBuffer client that disconnects while Hyperion stops no longer crashes the daemon (SIGSEGV in EffectEngine::channelCleared)
-  - LedDevice - Disabling the device cancels a pending enable retry, so the retry cannot reopen a device that was switched off
+  - Logger - Flush each log line written to stdout, so informational messages reach the systemd journal immediately - _Thanks to @dnehring7_
+  - Effects - Stopping an effect no longer leaves the LEDs frozen on its last frame, and an effect restarted right after a stop runs - _Thanks to @dnehring7_
+  - Hyperion - A FlatBuffer client that disconnects while Hyperion stops no longer crashes the daemon (SIGSEGV in EffectEngine::channelCleared) - _Thanks to @dnehring7_
+  - LedDevice - Disabling the device cancels a pending enable retry, so the retry cannot reopen a device that was switched off - _Thanks to @dnehring7_
 
 ---
 ### Technical
@@ -77,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Script to validate translations files for common malformed placeholder/template tokens that may break the i18n parser
 - Update CodeQL runs to exclude external code, plus addressed CodeQL findings
 - Debug support - Annotate or crop the image with borders depending on the detected black borders
+- Instructions How-To build under LibreElec
 
 ## [2.2.1](https://github.com/hyperion-project/hyperion.ng/releases/tag/2.2.1) - 2026-04-06
 
