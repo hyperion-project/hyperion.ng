@@ -18,6 +18,11 @@
 #include <QDesktopServices>
 #include <QSettings>
 
+#ifdef __APPLE__
+#include <QDir>
+#include <QFile>
+#endif
+ 
 namespace {
 void clearTrayMenu(QMenu* menu)
 {
@@ -120,6 +125,18 @@ void SysTray::createBaseTrayMenu()
 	_trayMenu->addAction(_settingsAction);
 #ifdef _WIN32
 	_trayMenu->addAction(_autorunAction);
+#endif
+
+#ifdef __APPLE__
+	_autorunAction = createAction(tr("&Enable autostart"), ":/autorun.svg", [this]() {
+		setAutorunState();
+	});
+	_trayMenu->addAction(_autorunAction);
+
+	// macOS reports a left click on the menu bar icon as Trigger, not Context, so refresh when the menu opens
+	connect(_trayMenu, &QMenu::aboutToShow, this, [this]() {
+		getCurrentAutorunState();
+	});
 #endif
 
 	// Add remaining static actions
@@ -384,5 +401,44 @@ void SysTray::setAutorunState()
 	(currentState)
 			? reg.remove("Hyperion")
 			: reg.setValue("Hyperion", QApplication::applicationFilePath().replace('/', '\\'));
+}
+#endif
+
+#ifdef __APPLE__
+namespace {
+	const char LAUNCH_AGENT_LABEL[] = "com.hyperion-project.hyperion";
+
+	QString launchAgentFilePath()
+	{
+		return QDir::homePath() + "/Library/LaunchAgents/" + LAUNCH_AGENT_LABEL + ".plist";
+	}
+}
+
+bool SysTray::getCurrentAutorunState()
+{
+	const QSettings launchAgent(launchAgentFilePath(), QSettings::NativeFormat);
+	if (launchAgent.value("ProgramArguments").toStringList().value(0) == QApplication::applicationFilePath())
+	{
+		_autorunAction->setText(tr("&Disable autostart"));
+		return true;
+	}
+
+	_autorunAction->setText(tr("&Enable autostart"));
+	return false;
+}
+
+void SysTray::setAutorunState()
+{
+	if (getCurrentAutorunState())
+	{
+		QFile::remove(launchAgentFilePath());
+		return;
+	}
+
+	QSettings launchAgent(launchAgentFilePath(), QSettings::NativeFormat);
+	launchAgent.clear();
+	launchAgent.setValue("Label", LAUNCH_AGENT_LABEL);
+	launchAgent.setValue("ProgramArguments", QStringList{ QApplication::applicationFilePath() });
+	launchAgent.setValue("RunAtLoad", true);
 }
 #endif
