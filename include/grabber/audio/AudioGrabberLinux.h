@@ -76,6 +76,7 @@ class AudioGrabberLinux : public AudioGrabber
 		/// Audio capture thread
 		///
 		pthread_t _audioThread;
+		bool _audioThreadStarted;
 
 		///
 		/// ALSA device configuration parameters

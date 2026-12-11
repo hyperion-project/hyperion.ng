@@ -147,9 +147,12 @@ void QtHttpServer::onClientDisconnected (void)
 			m_socksClientsHash.remove(sockClient);
 			emit clientDisconnected(wrapper->getGuid());
 			
-			// Deallocate both wrapper and socket asynchronously
+			// WebSocket upgrades transfer the TCP socket to QWebSocketServer.
 			wrapper->deleteLater();
-			sockClient->deleteLater();
+			if (!wrapper->isSocketOwnedByWebSocketServer())
+			{
+				sockClient->deleteLater();
+			}
 		}
 	}
 

@@ -1,8 +1,6 @@
 #include <cec/CECHandler.h>
 #include <utils/Logger.h>
 
-#include <algorithm>
-
 #include <libcec/cecloader.h>
 #include <events/EventHandler.h>
 
@@ -205,7 +203,8 @@ CECConfig CECHandler::getConfig() const
 	CECConfig configuration;
 
 	const std::string name("HyperionCEC");
-	name.copy(configuration.strDeviceName, std::min(name.size(), sizeof(configuration.strDeviceName)));
+	const auto length = name.copy(configuration.strDeviceName, sizeof(configuration.strDeviceName) - 1);
+	configuration.strDeviceName[length] = '\0';
 	configuration.deviceTypes.Add(CEC::CEC_DEVICE_TYPE_RECORDING_DEVICE);
 	configuration.clientVersion = CEC::LIBCEC_VERSION_CURRENT;
 
@@ -462,5 +461,4 @@ void CECHandler::onCecSourceActivated(void * context, const CECLogicalAddress ad
 										 ));
 #endif
 }
-
 

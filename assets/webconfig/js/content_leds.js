@@ -24,7 +24,9 @@ var devRPiPWM = ['ws281x'];
 var devRPiGPIO = ['piblaster'];
 var devNET = ['atmoorb', 'cololight', 'fadecandy', 'homeassistant', 'philipshue', 'nanoleaf', 'razer', 'tinkerforge', 'tpm2net', 'udpe131', 'udpartnet', 'udpddp', 'udph801', 'udpraw', 'wled', 'yeelight'];
 var devSerial = ['adalight', 'dmx', 'atmo', 'sedu', 'skydimo', 'tpm2', 'karate'];
-var devHID = ['hyperionusbasp', 'lightpack', 'paintpack', 'rawhid', 'robobloq'];
+var devHID = ['hyperionusbasp', 'lightpack', 'msimysticlight', 'paintpack', 'rawhid', 'robobloq'];
+// MSI Mystic Light controllers from the last discovery, with their headers' maximum LED counts.
+var msiMysticLightControllers = [];
 
 var infoTextDefault = '<span>' + $.i18n("conf_leds_device_info_log") + ' </span><a href="" onclick="SwitchToMenuItem(\'MenuItemLogging\')" style="cursor:pointer">' + $.i18n("main_menu_logging_token") + '</a>';
 
@@ -452,17 +454,23 @@ function createClassicLeds() {
     pttrv: parseInt($("#ip_cl_ptrv").val()) / 100,
   }
 
-  nonBlacklistLedArray = createClassicLedLayout(params);
+  const frameLeds = createClassicLedLayout(params);
+  const blackLeds = count => Array.from({ length: count }, () => ({ hmin: 0, hmax: 0, vmin: 0, vmax: 0 }));
+  nonBlacklistLedArray = [
+    ...blackLeds(parseInt($("#ip_cl_startPadding").val(), 10)),
+    ...frameLeds,
+    ...blackLeds(parseInt($("#ip_cl_endPadding").val(), 10))
+  ];
   finalLedArray = blackListLeds(nonBlacklistLedArray, ledBlacklist);
 
   //check led gap pos
-  if (params.ledsgpos + params.ledsglength > finalLedArray.length) {
-    var mpos = Math.max(0, finalLedArray.length - params.ledsglength);
+  if (params.ledsgpos + params.ledsglength > frameLeds.length) {
+    var mpos = Math.max(0, frameLeds.length - params.ledsglength);
     $('#ip_cl_ledsgpos').val(mpos);
   }
   //check led gap length
-  if (params.ledsglength >= finalLedArray.length) {
-    $('#ip_cl_ledsglength').val(finalLedArray.length - 1);
+  if (params.ledsglength >= frameLeds.length) {
+    $('#ip_cl_ledsglength').val(frameLeds.length - 1);
   }
 
   createLedPreview(finalLedArray);
@@ -1138,6 +1146,7 @@ $(document).ready(function () {
         case "ws2812_ftdi":
 
         //HID devices
+        case "msimysticlight":
         case "robobloq":
 
           if (storedAccess === 'expert') {
@@ -1256,6 +1265,16 @@ $(document).ready(function () {
 
           const rate = conf_editor.getEditor("root.specificOptions.rate").getValue();
           if (rate > 0) {
+            canSave = true;
+          }
+        }
+          break;
+
+        case "msimysticlight": {
+          const output = conf_editor.getEditor("root.specificOptions.output").getValue();
+          if (output !== "" && output !== "NONE" && output !== "SELECT") {
+            // A configured Mystic Light device would overwrite the identification pattern.
+            canIdentify = window.serverConfig.device.type !== "msimysticlight";
             canSave = true;
           }
         }
@@ -1780,9 +1799,20 @@ $(document).ready(function () {
         case "udpraw":
           validateUdpRawLedCount(hardwareLedCount);
           break;
+        case "msimysticlight":
+          validateMsiMysticLightLedCount(hardwareLedCount);
+          break;
         default:
       }
     });
+
+    const revalidateMsiMysticLight = () => {
+      if (ledType === "msimysticlight") {
+        validateMsiMysticLightLedCount(conf_editor.getEditor("root.generalOptions.hardwareLedCount").getValue());
+      }
+    };
+    conf_editor.watch('root.specificOptions.header', revalidateMsiMysticLight);
+    conf_editor.watch('root.specificOptions.output', revalidateMsiMysticLight);
 
     conf_editor.watch('root.specificOptions.entityIds', () => {
       var entityIds = conf_editor.getEditor("root.specificOptions.entityIds").getValue();
@@ -1904,6 +1934,7 @@ $(document).ready(function () {
         }
         break;
 
+      case "msimysticlight":
       case "robobloq":
         params = Object.assign(
           {},
@@ -2266,10 +2297,19 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
         showAllDeviceInputOptions(key, false);
       }
       else {
+        // The device finds its controller itself when the output is "auto".
+        if (ledType === "msimysticlight") {
+          msiMysticLightControllers = discoveryInfo.devices;
+          enumVals.push("auto");
+          enumTitleVals.push($.i18n('edt_conf_enum_automatic'));
+        }
         for (const device of discoveryInfo.devices) {
           enumVals.push(device.path);
 
           let title = device.product || device.manufacturer || "HID";
+          if (device.board) {
+            title = device.board + " " + title;
+          }
           if (device.serialNumber) {
             title += " - " + device.serialNumber;
           }
@@ -2291,6 +2331,9 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
             enumTitleVals.push(configuredOutput);
             enumDefaultVal = configuredOutput;
           }
+        }
+        else if (ledType === "msimysticlight") {
+          enumDefaultVal = "auto";
         }
         else {
           addSelect = true;
@@ -2690,6 +2733,33 @@ function validateWledLedCount(hardwareLedCount) {
           }
       }
     }
+  }
+}
+
+function validateMsiMysticLightLedCount(hardwareLedCount) {
+  const headerEditor = conf_editor.getEditor("root.specificOptions.header");
+  if (!headerEditor) {
+    return;
+  }
+  const output = conf_editor.getEditor("root.specificOptions.output")?.getValue();
+  // "auto" opens the first controller found.
+  const controller = output === "auto" ? msiMysticLightControllers[0] : msiMysticLightControllers.find(device => device.path === output);
+  // Without a discovered controller, header 1 (JRAINBOW1) takes up to 200 LEDs, header 2 (JRAINBOW2) up to 240.
+  const maxLedCounts = controller?.maxLedCounts || { "1": 200, "2": 240 };
+
+  let header = Number(headerEditor.getValue());
+  if (!(header in maxLedCounts)) {
+    const fallback = Number(Object.keys(maxLedCounts)[0]);
+    showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('edt_dev_spec_msimysticlight_header_unavailable', controller?.board, header, fallback));
+    header = fallback;
+    headerEditor.setValue(header);
+    return; // Changing the header validates again.
+  }
+
+  const maxLedCount = maxLedCounts[header];
+  if (hardwareLedCount > maxLedCount) {
+    showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('conf_leds_error_hwled_gt_maxled', hardwareLedCount, maxLedCount, maxLedCount));
+    conf_editor.getEditor("root.generalOptions.hardwareLedCount").setValue(maxLedCount);
   }
 }
 
