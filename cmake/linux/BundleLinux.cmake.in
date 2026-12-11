@@ -8,7 +8,8 @@ set(CMAKE_BINARY_DIR "@CMAKE_BINARY_DIR@")
 
 string(CONCAT SYSTEM_LIBS_SKIP
     "libatomic|libc|libdbus-1|libdl|libexpat|libfontconfig|libgcc_s|"
-    "libgcrypt|libglib-2\\.0|libgpg-error|liblz4|liblzma|libm|libpcre|"
+    "libgcrypt|libgio-2\\.0|libglib-2\\.0|libgmodule-2\\.0|libgobject-2\\.0|"
+    "libgpg-error|liblz4|liblzma|libm|libpcre|"
     "libpthread|librt|libstdc\\+\\+|libsystemd|libudev|"
     "libusb-1\\.0|libutil|libuuid|libz|ld-linux[a-z0-9_-]*"
 )
