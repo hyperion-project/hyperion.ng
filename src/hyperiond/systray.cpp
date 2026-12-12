@@ -21,6 +21,7 @@
 #ifdef __APPLE__
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #endif
  
 namespace {
@@ -132,6 +133,7 @@ void SysTray::createBaseTrayMenu()
 		setAutorunState();
 	});
 	_trayMenu->addAction(_autorunAction);
+	getCurrentAutorunState();
 
 	// macOS reports a left click on the menu bar icon as Trigger, not Context, so refresh when the menu opens
 	connect(_trayMenu, &QMenu::aboutToShow, this, [this]() {
@@ -406,7 +408,7 @@ void SysTray::setAutorunState()
 
 #ifdef __APPLE__
 namespace {
-	const char LAUNCH_AGENT_LABEL[] = "com.hyperion-project.hyperion";
+	const char LAUNCH_AGENT_LABEL[] = "com.hyperion-project.Hyperion";
 
 	QString launchAgentFilePath()
 	{
@@ -416,6 +418,13 @@ namespace {
 
 bool SysTray::getCurrentAutorunState()
 {
+	if (QApplication::applicationFilePath().contains("/AppTranslocation/"))
+	{
+		_autorunAction->setEnabled(false);
+		_autorunAction->setText(tr("Autostart unavailable - move Hyperion to Applications"));
+		return false;
+	}
+
 	const QSettings launchAgent(launchAgentFilePath(), QSettings::NativeFormat);
 	if (launchAgent.value("ProgramArguments").toStringList().value(0) == QApplication::applicationFilePath())
 	{
@@ -435,10 +444,21 @@ void SysTray::setAutorunState()
 		return;
 	}
 
+	QDir().mkpath(QFileInfo(launchAgentFilePath()).absolutePath());
+
 	QSettings launchAgent(launchAgentFilePath(), QSettings::NativeFormat);
 	launchAgent.clear();
 	launchAgent.setValue("Label", LAUNCH_AGENT_LABEL);
+	launchAgent.setValue("AssociatedBundleIdentifiers", QStringList{ LAUNCH_AGENT_LABEL });
 	launchAgent.setValue("ProgramArguments", QStringList{ QApplication::applicationFilePath() });
 	launchAgent.setValue("RunAtLoad", true);
+	launchAgent.setValue("ProcessType", "Interactive");
+	launchAgent.setValue("LimitLoadToSessionType", "Aqua");
+	launchAgent.sync();
+
+	if (launchAgent.status() != QSettings::NoError)
+	{
+		Warning(Logger::getInstance("DAEMON"), "Failed to write the autostart LaunchAgent '%s'", QSTRING_CSTR(launchAgentFilePath()));
+	}
 }
 #endif
