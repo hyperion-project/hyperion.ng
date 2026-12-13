@@ -3,7 +3,6 @@
 #=============================================================================
 
 cmake_minimum_required(VERSION 3.10.0)
-message(STATUS "CMake Version: ${CMAKE_VERSION}")
 
 #=============================================================================
 # CMake policies
@@ -65,6 +64,16 @@ include(HelperMacros)
 include(HelperFunctions)
 
 #=============================================================================
+# [PrintMessage] General
+#=============================================================================
+
+hyperionOptionsSection("General:")
+PrintMessage("CMake Version" ${CMAKE_VERSION})
+PrintMessage("System" ${CMAKE_SYSTEM_NAME})
+PrintMessage("C Compiler" ${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION})
+PrintMessage("C++ Compiler" ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION})
+
+#=============================================================================
 # Use compiler cache (ccache or buildcache) as compiler launcher
 #=============================================================================
 
@@ -75,11 +84,11 @@ if(USE_COMPILER_CACHE)
 		find_program(CACHE_PROG buildcache)
 	endif()
 	if(CACHE_PROG)
-		message(STATUS "Building with compiler cache: ${CACHE_PROG}")
+		PrintMessage("Compiler cache" ${CACHE_PROG})
 		set(CMAKE_C_COMPILER_LAUNCHER   ${CACHE_PROG})
 		set(CMAKE_CXX_COMPILER_LAUNCHER ${CACHE_PROG})
 	else()
-		message(STATUS "No compiler cache found (ccache/buildcache); building without")
+		PrintMessage("Compiler cache" "No compiler cache found (ccache/buildcache)")
 	endif()
 endif()
 
@@ -117,7 +126,6 @@ string(REPLACE "configVersionValue" ${HYPERION_VERSION} DEFAULT_JSON_CONFIG_VAR 
 file(WRITE ${CMAKE_BINARY_DIR}/settings/hyperion.settings.json.default "${DEFAULT_JSON_CONFIG_VAR}")
 
 include(GitVersion)
-message(STATUS "Current Version: ${HYPERION_VERSION}")
 
 #=============================================================================
 # Set build timestamp
@@ -127,7 +135,14 @@ message(STATUS "Current Version: ${HYPERION_VERSION}")
 string(TIMESTAMP BUILD_TIMESTAMP "%Y-%m-%d %H:%M:%S" UTC)
 add_compile_definitions(BUILD_TIMESTAMP="${BUILD_TIMESTAMP}")
 
-message(STATUS " - Build: ${HYPERION_BUILD_ID} - ${BUILD_TIMESTAMP}")
+#=============================================================================
+# [PrintMessage] Hyperion info
+#=============================================================================
+
+hyperionOptionsSection("Hyperion info:")
+PrintMessage("Current Version" ${HYPERION_VERSION})
+PrintMessage("Build" "(${HYPERION_BUILD_ID} - ${BUILD_TIMESTAMP})")
+PrintMessage("Remote URL" ${HYPERION_GIT_REMOTE})
 
 #=============================================================================
 # Set default build variables
@@ -175,6 +190,16 @@ set(DEFAULT_MDNS                        ON)
 
 # Standalone binaries
 set(DEFAULT_REMOTE_CTL                  ON)
+set(DEFAULT_AMLOGIC_EXT                 OFF)
+set(DEFAULT_DISPMANX_EXT                OFF)
+set(DEFAULT_DRM_EXT                     OFF)
+set(DEFAULT_FB_EXT                      OFF)
+set(DEFAULT_OSX_EXT                     OFF)
+set(DEFAULT_QT_EXT                      ON)
+set(DEFAULT_V4L2_EXT                    OFF)
+set(DEFAULT_WAYLAND_EXT                 OFF)
+set(DEFAULT_X11_EXT                     OFF)
+set(DEFAULT_XCB_EXT                     OFF)
 
 # 3rd party libs
 set(DEFAULT_USE_SYSTEM_LIBUSB_LIBS      OFF)
@@ -197,83 +222,51 @@ set(DEFAULT_GLOBAL_MEMORY_TRACKING      OFF)
 set(DEFAULT_TRACE_IMAGE_MEMORY          OFF)
 set(DEFAULT_TRACE_IMAGE_DATA_MEMORY     OFF)
 
-
 # Build Hyperion with a reduced set of functionality, overwrites other default values
 set(DEFAULT_HYPERION_LIGHT              OFF)
 
 # Build Hyperion with pre-build dependencies
 set(DEFAULT_PRE_BUILT_DEPS              OFF)
 
-if(${CMAKE_SYSTEM} MATCHES "Linux")
+#=============================================================================
+# Determine/Evaluate the current platform
+#=============================================================================
+
+if(NOT DEFINED PLATFORM)
+	set(PLATFORM)
+	DeterminePlatform(PLATFORM)
+	if(NOT PLATFORM)
+		message(FATAL_ERROR "PLATFORM is not defined and could not be evaluated. Set -DPLATFORM=<rpi|amlogic|amlogic64|x11|osx|windows>")
+	endif()
+endif()
+
+PrintMessage("Target platform" ${PLATFORM})
+
+if("${PLATFORM}" MATCHES "osx")
+	set(DEFAULT_OSX         ON)
+	set(DEFAULT_AUDIO       OFF)
+elseif ("${PLATFORM}" MATCHES "windows")
+	set(DEFAULT_DDA             ON)
+	set(DEFAULT_MF              ON)
+elseif(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
 	set(DEFAULT_DRM             ON)
 	set(DEFAULT_FB              ON)
 	set(DEFAULT_V4L2            ON)
 	set(DEFAULT_DEV_SPI         ON)
 	set(DEFAULT_DEV_TINKERFORGE ON)
 	set(DEFAULT_CEC             ON)
-elseif (WIN32)
-	set(DEFAULT_DDA             ON)
-	set(DEFAULT_MF              ON)
-else()
-	set(DEFAULT_FB              OFF)
-	set(DEFAULT_V4L2            OFF)
-	set(DEFAULT_DEV_SPI         OFF)
-	set(DEFAULT_DEV_TINKERFORGE OFF)
-	set(DEFAULT_CEC             OFF)
-endif()
-
-#=============================================================================
-# Determine/Evaluate the current platform
-#=============================================================================
-
-if(NOT PLATFORM)
-	set(PLATFORM)
-	DeterminePlatform(PLATFORM)
-	if(NOT PLATFORM)
-		message(FATAL_ERROR "PLATFORM is not defined and could not be evaluated. Set -DPLATFORM=<rpi|amlogic|amlogic-dev|amlogic64|amlogic64-dev|x11|x11-dev|osx>")
-	endif()
-else()
-	message(STATUS "PLATFORM: ${PLATFORM}")
-endif()
-
-if("${PLATFORM}" MATCHES "osx")
-	# add specific prefix paths
-	FIRSTSUBDIR(SUBDIRPY "/usr/local/opt/python3/Frameworks/Python.framework/Versions")
-	set(CMAKE_PREFIX_PATH ${CMAKE_PREFIX_PATH} ${SUBDIRPY})
-
-	include_directories("/opt/X11/include/")
-	set(DEFAULT_OSX         ON)
-	set(DEFAULT_AUDIO       OFF)
-elseif ("${PLATFORM}" MATCHES "rpi")
-	set(DEFAULT_DISPMANX   ON)
-	set(DEFAULT_DEV_WS281XPWM  ON)
-elseif ("${PLATFORM}" MATCHES "^amlogic")
-	set(DEFAULT_AMLOGIC     ON)
-    if("${PLATFORM}" MATCHES "-dev$")
-		set(DEFAULT_AMLOGIC     ON)
-		set(DEFAULT_QT          OFF)
-		set(DEFAULT_CEC         OFF)
-	endif()
-elseif ("${PLATFORM}" MATCHES "^x11")
-	set(DEFAULT_WAYLAND    ON)
-	set(DEFAULT_GAMESCOPE  ON)
-	set(DEFAULT_X11        ON)
-	set(DEFAULT_XCB        ON)
-	if("${PLATFORM}" MATCHES "-dev$")
+	if ("${PLATFORM}" MATCHES "rpi")
+		set(DEFAULT_DISPMANX   ON)
 		set(DEFAULT_DEV_WS281XPWM  ON)
+	elseif ("${PLATFORM}" MATCHES "^amlogic")
+		set(DEFAULT_AMLOGIC     ON)
+	elseif ("${PLATFORM}" MATCHES "^x11")
+		set(DEFAULT_WAYLAND    ON)
+		set(DEFAULT_GAMESCOPE  ON)
+		set(DEFAULT_X11        ON)
+		set(DEFAULT_XCB        ON)
 	endif()
-elseif ("${PLATFORM}" STREQUAL "imx6")
-	set(DEFAULT_FB         ON)
 endif()
-
-# enable tests for -dev builds
-if("${PLATFORM}" MATCHES "-dev$")
-	set(DEFAULT_TESTS      ON)
-endif()
-
-string(TOUPPER "-DPLATFORM_${PLATFORM}" PLATFORM_DEFINE)
-string(REPLACE "-DEV" "" PLATFORM_DEFINE "${PLATFORM_DEFINE}")
-add_definitions(${PLATFORM_DEFINE})
 
 #=============================================================================
 # Set the build options
@@ -281,13 +274,12 @@ add_definitions(${PLATFORM_DEFINE})
 
 ### Pre-built dependencies
 
-setHyperionOption(USE_PRE_BUILT_DEPS "Build Hyperion with previously created dependencies (see also PRE_BUILT_DEPS_DIR)" ${DEFAULT_PRE_BUILT_DEPS})
-setHyperionOption(FETCH_PRE_BUILT_DEPS "Download the pre-built dependencies if PRE_BUILT_DEPS_DIR is not set" ON)
+option(USE_PRE_BUILT_DEPS "Build Hyperion with previously created dependencies (see also PRE_BUILT_DEPS_DIR)" ${DEFAULT_PRE_BUILT_DEPS})
+option(FETCH_PRE_BUILT_DEPS "Download the pre-built dependencies if PRE_BUILT_DEPS_DIR is not set" ON)
 set(PRE_BUILT_DEPS_DIR "" CACHE PATH "The folder in which the previously created dependencies are located")
 
 if(USE_PRE_BUILT_DEPS AND NOT PRE_BUILT_DEPS_DIR)
 	if(FETCH_PRE_BUILT_DEPS)
-		# set PRE_BUILT_DEPS_DIR (empty on failure)
 		include(cmake/FetchPreBuiltDeps.cmake)
 
 		# Full build fallback
@@ -330,11 +322,10 @@ if(USE_PRE_BUILT_DEPS)
 endif()
 
 ### Hyperion Light Option
-
-setHyperionOption(HYPERION_LIGHT "Build Hyperion with a reduced set of functionality" ${DEFAULT_HYPERION_LIGHT})
+option(HYPERION_LIGHT "Build Hyperion with a reduced set of functionality" ${DEFAULT_HYPERION_LIGHT})
 
 if(HYPERION_LIGHT)
-	message(STATUS "HYPERION_LIGHT: Hyperion is build with a reduced set of functionality.")
+	set(HYPERION_LIGHT_NOTES "(Hyperion is build with a reduced set of functionality.)")
 
 	# Disable Screen/Video Grabbers
 	set(DEFAULT_AMLOGIC                     OFF)
@@ -373,105 +364,145 @@ if(HYPERION_LIGHT)
 endif()
 
 ### Grabber Options
-
-hyperionOptionsSection("Grabber options")
-setHyperionOption(ENABLE_AMLOGIC "Enable the AMLOGIC video grabber" ${DEFAULT_AMLOGIC})
-setHyperionOption(ENABLE_DISPMANX "Enable the RPi dispmanx grabber" ${DEFAULT_DISPMANX})
-setHyperionOption(ENABLE_DDA "Enable the DXGI DDA grabber" ${DEFAULT_DDA})
-setHyperionOption(ENABLE_DRM "Enable the DRM grabber" ${DEFAULT_DRM} ENABLE_AMLOGIC ON)
-setHyperionOption(ENABLE_DX "Enable the DirectX grabber" ${DEFAULT_DX})
-setHyperionOption(ENABLE_FB "Enable the framebuffer grabber" ${DEFAULT_FB} ENABLE_AMLOGIC ON)
-setHyperionOption(ENABLE_MF "Enable the Media Foundation grabber" ${DEFAULT_MF})
-setHyperionOption(ENABLE_OSX "Enable the OSX grabber" ${DEFAULT_OSX})
-setHyperionOption(ENABLE_QT "Enable the Qt grabber" ${DEFAULT_QT})
-setHyperionOption(ENABLE_V4L2 "Enable the V4L2 grabber" ${DEFAULT_V4L2})
-setHyperionOption(ENABLE_X11 "Enable the X11 grabber" ${DEFAULT_X11})
-setHyperionOption(ENABLE_XCB "Enable the XCB grabber" ${DEFAULT_XCB})
-setHyperionOption(ENABLE_WAYLAND "Enable the Wayland grabber (xdg-desktop-portal)" ${DEFAULT_WAYLAND})
-setHyperionOption(ENABLE_GAMESCOPE "Enable the Gamescope grabber (direct PipeWire, no portal)" ${DEFAULT_GAMESCOPE})
-setHyperionOption(ENABLE_AUDIO "Enable the AUDIO grabber" ${DEFAULT_AUDIO})
+hyperionOptionsSection("Grabber options:")
+SetHyperionOption(ENABLE_AMLOGIC "Enable the AMLOGIC video grabber" ${DEFAULT_AMLOGIC})
+SetHyperionOption(ENABLE_DISPMANX "Enable the RPi dispmanx grabber" ${DEFAULT_DISPMANX})
+SetHyperionOption(ENABLE_DDA "Enable the DXGI DDA grabber" ${DEFAULT_DDA})
+SetHyperionOption(ENABLE_DRM "Enable the DRM grabber" ${DEFAULT_DRM} FORCED_BY ENABLE_AMLOGIC)
+SetHyperionOption(ENABLE_DX "Enable the DirectX grabber" ${DEFAULT_DX})
+SetHyperionOption(ENABLE_FB "Enable the framebuffer grabber" ${DEFAULT_FB} FORCED_BY ENABLE_AMLOGIC)
+SetHyperionOption(ENABLE_MF "Enable the Media Foundation grabber" ${DEFAULT_MF})
+SetHyperionOption(ENABLE_OSX "Enable the OSX grabber" ${DEFAULT_OSX})
+SetHyperionOption(ENABLE_QT "Enable the Qt grabber" ${DEFAULT_QT})
+SetHyperionOption(ENABLE_V4L2 "Enable the V4L2 grabber" ${DEFAULT_V4L2})
+SetHyperionOption(ENABLE_X11 "Enable the X11 grabber" ${DEFAULT_X11})
+SetHyperionOption(ENABLE_XCB "Enable the XCB grabber" ${DEFAULT_XCB})
+SetHyperionOption(ENABLE_WAYLAND "Enable the Wayland grabber (xdg-desktop-portal)" ${DEFAULT_WAYLAND})
+SetHyperionOption(ENABLE_GAMESCOPE "Enable the Gamescope grabber (direct PipeWire, no portal)" ${DEFAULT_GAMESCOPE})
+SetHyperionOption(ENABLE_AUDIO "Enable the AUDIO grabber" ${DEFAULT_AUDIO})
 
 ### Input Options
-
-hyperionOptionsSection("Input options")
-setHyperionOption(ENABLE_BOBLIGHT_SERVER "Enable BOBLIGHT server" ${DEFAULT_BOBLIGHT_SERVER})
-setHyperionOption(ENABLE_CEC "Enable the libcec and CEC control" ${DEFAULT_CEC})
-setHyperionOption(ENABLE_FLATBUF_SERVER "Enable Flatbuffers server" ${DEFAULT_FLATBUF_SERVER})
-setHyperionOption(ENABLE_PROTOBUF_SERVER "Enable Protocol Buffers server" ${DEFAULT_PROTOBUF_SERVER})
+hyperionOptionsSection("Input options:")
+SetHyperionOption(ENABLE_BOBLIGHT_SERVER "Enable BOBLIGHT server" ${DEFAULT_BOBLIGHT_SERVER})
+SetHyperionOption(ENABLE_CEC "Enable the libcec and CEC control" ${DEFAULT_CEC})
+SetHyperionOption(ENABLE_FLATBUF_SERVER "Enable Flatbuffers server" ${DEFAULT_FLATBUF_SERVER})
+SetHyperionOption(ENABLE_PROTOBUF_SERVER "Enable Protocol Buffers server" ${DEFAULT_PROTOBUF_SERVER})
 
 ### Output Options
-
-hyperionOptionsSection("Output options")
-setHyperionOption(ENABLE_FORWARDER "Enable Hyperion forwarding" ${DEFAULT_FORWARDER})
-setHyperionOption(ENABLE_FLATBUF_CONNECT "Enable Flatbuffers connecting remotely" ${DEFAULT_FLATBUF_CONNECT} ENABLE_FORWARDER ON)
+hyperionOptionsSection("Output options:")
+SetHyperionOption(ENABLE_FORWARDER "Enable Hyperion forwarding" ${DEFAULT_FORWARDER})
+SetHyperionOption(ENABLE_FLATBUF_CONNECT "Enable Flatbuffers connecting remotely" ${DEFAULT_FLATBUF_CONNECT} FORCED_BY ENABLE_FORWARDER)
 
 ### LED-Device Options
-
-hyperionOptionsSection("LED-Device options")
-setHyperionOption(ENABLE_DEV_NETWORK "Enable the Network devices" ${DEFAULT_DEV_NETWORK})
-setHyperionOption(ENABLE_DEV_SERIAL "Enable the Serial devices" ${DEFAULT_DEV_SERIAL})
-setHyperionOption(ENABLE_DEV_SPI "Enable the SPI device" ${DEFAULT_DEV_SPI})
-setHyperionOption(ENABLE_DEV_TINKERFORGE "Enable the TINKERFORGE device" ${DEFAULT_DEV_TINKERFORGE})
-setHyperionOption(ENABLE_DEV_USB_HID "Enable the libusb and hid devices" ${DEFAULT_DEV_USB_HID})
-setHyperionOption(ENABLE_DEV_WS281XPWM "Enable the WS281x-PWM device" ${DEFAULT_DEV_WS281XPWM})
-setHyperionOption(ENABLE_DEV_FTDI "Enable the FTDI devices" ${DEFAULT_DEV_FTDI})
+hyperionOptionsSection("LED-Device options:")
+SetHyperionOption(ENABLE_DEV_NETWORK "Enable the Network devices" ${DEFAULT_DEV_NETWORK})
+SetHyperionOption(ENABLE_DEV_SERIAL "Enable the Serial devices" ${DEFAULT_DEV_SERIAL})
+SetHyperionOption(ENABLE_DEV_SPI "Enable the SPI device" ${DEFAULT_DEV_SPI})
+SetHyperionOption(ENABLE_DEV_TINKERFORGE "Enable the TINKERFORGE device" ${DEFAULT_DEV_TINKERFORGE})
+SetHyperionOption(ENABLE_DEV_USB_HID "Enable the libusb and hid devices" ${DEFAULT_DEV_USB_HID})
+SetHyperionOption(ENABLE_DEV_WS281XPWM "Enable the WS281x-PWM device" ${DEFAULT_DEV_WS281XPWM})
+SetHyperionOption(ENABLE_DEV_FTDI "Enable the FTDI devices" ${DEFAULT_DEV_FTDI})
 
 ### Services Options
-
-hyperionOptionsSection("Services options")
-setHyperionOption(ENABLE_EFFECTENGINE "Enable Effect-Engine" ${DEFAULT_EFFECTENGINE})
-setHyperionOption(ENABLE_MDNS "Enable mDNS (aka Zeroconf)" ${DEFAULT_MDNS})
+hyperionOptionsSection("Services options:")
+SetHyperionOption(ENABLE_EFFECTENGINE "Enable Effect-Engine" ${DEFAULT_EFFECTENGINE})
+SetHyperionOption(ENABLE_MDNS "Enable mDNS (aka Zeroconf)" ${DEFAULT_MDNS})
 
 ### Standalone Binaries Options
+hyperionOptionsSection("Standalone binaries:")
+SetHyperionOption(ENABLE_REMOTE_CTL "Enable Hyperion remote control" ${DEFAULT_REMOTE_CTL})
 
-hyperionOptionsSection("Standalone binaries")
-setHyperionOption(ENABLE_REMOTE_CTL "Enable Hyperion remote control" ${DEFAULT_REMOTE_CTL})
+if(ENABLE_FLATBUF_CONNECT)
+	if(ENABLE_AMLOGIC)
+		SetHyperionOption(ENABLE_AMLOGIC_EXT "Enable standalone AMLOGIC video grabber" ${DEFAULT_AMLOGIC_EXT})
+	endif()
 
-### 3rd Party Libraries Options
+	if(ENABLE_DISPMANX)
+		SetHyperionOption(ENABLE_DISPMANX_EXT "Enable standalone RPi dispmanx grabber" ${DEFAULT_DISPMANX_EXT})
+	endif()
 
-hyperionOptionsSection("3rd party libs")
+	if(ENABLE_DRM)
+		SetHyperionOption(ENABLE_DRM_EXT "Enable standalone DRM grabber" ${DEFAULT_DRM_EXT})
+	endif()
+
+	if(ENABLE_FB)
+		SetHyperionOption(ENABLE_FB_EXT "Enable standalone framebuffer grabber" ${DEFAULT_FB_EXT})
+	endif()
+
+	if(ENABLE_OSX)
+		SetHyperionOption(ENABLE_OSX_EXT "Enable standalone OSX grabber" ${DEFAULT_OSX_EXT})
+	endif()
+
+	if(ENABLE_QT)
+		SetHyperionOption(ENABLE_QT_EXT "Enable standalone Qt grabber" ${DEFAULT_QT_EXT})
+	endif()
+
+	if(ENABLE_V4L2)
+		SetHyperionOption(ENABLE_V4L2_EXT "Enable standalone V4L2 grabber" ${DEFAULT_V4L2_EXT})
+	endif()
+
+	if(ENABLE_WAYLAND)
+		SetHyperionOption(ENABLE_WAYLAND_EXT "Enable standalone Wayland grabber" ${DEFAULT_WAYLAND_EXT})
+	endif()
+
+	if(ENABLE_X11)
+		SetHyperionOption(ENABLE_X11_EXT "Enable standalone X11 grabber" ${DEFAULT_X11_EXT})
+	endif()
+
+	if(ENABLE_XCB)
+		SetHyperionOption(ENABLE_XCB_EXT "Enable standalone XCB grabber" ${DEFAULT_XCB_EXT})
+	endif()
+endif()
+
+### Dependencies Options
+hyperionOptionsSection("Dependencies:")
+
+PrintMessage("USE_PRE_BUILT_DEPS" ${USE_PRE_BUILT_DEPS})
+PrintMessage("FETCH_PRE_BUILT_DEPS" ${FETCH_PRE_BUILT_DEPS})
+if(PRE_BUILT_DEPS_DIR)
+	PrintMessage("PRE_BUILT_DEPS_DIR" ${PRE_BUILT_DEPS_DIR})
+endif()
 
 if(ENABLE_DEV_USB_HID OR ENABLE_DEV_FTDI)
-	setHyperionOption(USE_SYSTEM_LIBUSB_LIBS "Use LibUSB library from system" ${DEFAULT_USE_SYSTEM_LIBUSB_LIBS})
+	SetHyperionOption(USE_SYSTEM_LIBUSB_LIBS "Use LibUSB library from system" ${DEFAULT_USE_SYSTEM_LIBUSB_LIBS})
 endif()
 
 if(ENABLE_DEV_FTDI)
-	setHyperionOption(USE_SYSTEM_LIBFTDI_LIBS "Use LibFTDI library from system" ${DEFAULT_USE_SYSTEM_LIBFTDI_LIBS})
+	SetHyperionOption(USE_SYSTEM_LIBFTDI_LIBS "Use LibFTDI library from system" ${DEFAULT_USE_SYSTEM_LIBFTDI_LIBS})
 endif()
 
 if(ENABLE_DEV_USB_HID)
-	setHyperionOption(USE_SYSTEM_HIDAPI_LIBS "Use HIDAPI library from system" ${DEFAULT_USE_SYSTEM_HIDAPI_LIBS})
+	SetHyperionOption(USE_SYSTEM_HIDAPI_LIBS "Use HIDAPI library from system" ${DEFAULT_USE_SYSTEM_HIDAPI_LIBS})
 endif()
 
 if(ENABLE_FLATBUF_SERVER OR ENABLE_FLATBUF_CONNECT)
-	setHyperionOption(USE_SYSTEM_FLATBUFFERS_LIBS "Use FlatBuffers library from system" ${DEFAULT_USE_SYSTEM_FLATBUFFERS_LIBS})
+	SetHyperionOption(USE_SYSTEM_FLATBUFFERS_LIBS "Use FlatBuffers library from system" ${DEFAULT_USE_SYSTEM_FLATBUFFERS_LIBS})
 endif()
 
 if(ENABLE_PROTOBUF_SERVER)
-	setHyperionOption(USE_SYSTEM_PROTO_LIBS "Use Protocol Buffers library from system" ${DEFAULT_USE_SYSTEM_PROTO_LIBS})
+	SetHyperionOption(USE_SYSTEM_PROTO_LIBS "Use Protocol Buffers library from system" ${DEFAULT_USE_SYSTEM_PROTO_LIBS})
 endif()
 
-setHyperionOption(USE_SYSTEM_MBEDTLS_LIBS "Use mbedTLS library from system" ${DEFAULT_USE_SYSTEM_MBEDTLS_LIBS})
+SetHyperionOption(USE_SYSTEM_MBEDTLS_LIBS "Use mbedTLS library from system" ${DEFAULT_USE_SYSTEM_MBEDTLS_LIBS})
 
 if(ENABLE_MDNS)
-	setHyperionOption(USE_SYSTEM_QMDNS_LIBS "Use QMdnsEngine library from system" ${DEFAULT_USE_SYSTEM_QMDNS_LIBS})
+	SetHyperionOption(USE_SYSTEM_QMDNS_LIBS "Use QMdnsEngine library from system" ${DEFAULT_USE_SYSTEM_QMDNS_LIBS})
 endif()
 
 ### Tests Options
-
-hyperionOptionsSection("Tests")
-setHyperionOption(ENABLE_TESTS "Compile additional test applications" ${DEFAULT_TESTS})
+hyperionOptionsSection("Tests:")
+SetHyperionOption(ENABLE_TESTS "Compile additional test applications" ${DEFAULT_TESTS})
 
 ### Advanced Features Options
-
 hyperionOptionsSection("Advanced features:")
-setHyperionOption(ENABLE_DEPLOY_DEPENDENCIES "Deploy with dependencies" ${DEFAULT_DEPLOY_DEPENDENCIES})
-setHyperionOption(ENABLE_JSONCHECKS "Validate json schema files" ${DEFAULT_JSONCHECKS})
-setHyperionOption(ENABLE_EXPERIMENTAL "Compile experimental features" ${DEFAULT_EXPERIMENTAL})
-setHyperionOption(ENABLE_PROFILER "Enable profiler capabilities - NOT FOR RELEASE CODE" ${DEFAULT_PROFILER})
-setHyperionOption(ENABLE_GLOBAL_MEMORY_TRACKING "Enable global memory tracking capabilities - NOT FOR RELEASE CODE" ${DEFAULT_GLOBAL_MEMORY_TRACKING})
-setHyperionOption(ENABLE_TRACE_IMAGE_MEMORY "Enable Image memory tracking capabilities - NOT FOR RELEASE CODE" ${DEFAULT_TRACE_IMAGE_MEMORY})
-setHyperionOption(ENABLE_TRACE_IMAGE_DATA_MEMORY "Enable ImageData memory tracking capabilities - NOT FOR RELEASE CODE" ${DEFAULT_TRACE_IMAGE_DATA_MEMORY})
+PrintMessage("HYPERION_LIGHT" "${HYPERION_LIGHT} ${HYPERION_LIGHT_NOTES}")
+SetHyperionOption(ENABLE_DEPLOY_DEPENDENCIES "Deploy with dependencies" ${DEFAULT_DEPLOY_DEPENDENCIES})
+SetHyperionOption(ENABLE_JSONCHECKS "Validate json schema files" ${DEFAULT_JSONCHECKS})
+SetHyperionOption(ENABLE_EXPERIMENTAL "Compile experimental features" ${DEFAULT_EXPERIMENTAL})
+SetHyperionOption(ENABLE_PROFILER "Enable profiler capabilities - NOT FOR RELEASE CODE" ${DEFAULT_PROFILER})
+SetHyperionOption(ENABLE_GLOBAL_MEMORY_TRACKING "Enable global memory tracking capabilities - NOT FOR RELEASE CODE" ${DEFAULT_GLOBAL_MEMORY_TRACKING})
+SetHyperionOption(ENABLE_TRACE_IMAGE_MEMORY "Enable Image memory tracking capabilities - NOT FOR RELEASE CODE" ${DEFAULT_TRACE_IMAGE_MEMORY})
+SetHyperionOption(ENABLE_TRACE_IMAGE_DATA_MEMORY "Enable ImageData memory tracking capabilities - NOT FOR RELEASE CODE" ${DEFAULT_TRACE_IMAGE_DATA_MEMORY})
 
 removeIndent()
 
@@ -634,10 +665,6 @@ endif()
 find_package(Qt${QT_VERSION_MAJOR} ${QT_VERSION} COMPONENTS Core Gui Network Sql Widgets REQUIRED)
 
 message(STATUS "Qt version used: ${QT_VERSION}")
-
-if(CMAKE_SYSTEM_NAME MATCHES "Darwin" AND (${QT_VERSION_MAJOR} GREATER_EQUAL 6))
-	set(OPENSSL_ROOT_DIR /usr/local/opt/openssl)
-endif()
 
 #=============================================================================
 # Disable QT debug output for release builds

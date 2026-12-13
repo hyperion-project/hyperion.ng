@@ -20,7 +20,7 @@ inputs:
     required: false
   timeout:
     description: Maximum time in seconds to wait for the web UI to respond
-    default: '420'
+    default: '900'
     required: false
 
 runs:
@@ -62,6 +62,7 @@ runs:
           fi
           if [ "$i" -eq $((timeout/5)) ]; then
             echo "::error::Web UI not reachable after ${timeout}s"
+            docker exec hyperion ps -eo pid,etime,pcpu,args || true
             exit 1
           fi
           sleep 5
