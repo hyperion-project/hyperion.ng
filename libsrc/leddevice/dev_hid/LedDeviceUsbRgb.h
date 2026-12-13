@@ -20,7 +20,8 @@ public:
 
 	///
 	/// @brief Lists the supported controllers with vendor, board and the addressable headers,
-	/// each with its number, name and maximum LED count.
+	/// each with its number, name and maximum LED count. A controller that cannot be used, for
+	/// example for lack of access rights, is listed with its vendor and an error instead.
 	///
 	QJsonObject discover(const QJsonObject& params) override;
 
@@ -49,6 +50,8 @@ private:
 	int _header = 1;
 	int _brightness = 100;
 	int _currentLimitMa = 0;
+	/// Set once a controller was opened: if it is lost, a USB reset or resume brings it back.
+	bool _wasOpened = false;
 	/// Last frame to show, sent again after a reopen as the picture may not change.
 	QVector<ColorRgb> _lastFrame;
 	QScopedPointer<UsbRgbController::Hid> _hid;

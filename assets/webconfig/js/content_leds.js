@@ -2314,6 +2314,7 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
           usbRgbControllers = discoveryInfo.devices;
           enumVals.push("auto");
           enumTitleVals.push($.i18n('edt_conf_enum_automatic'));
+          showUsbRgbControllerErrors(usbRgbControllers);
         }
         for (const device of discoveryInfo.devices) {
           enumVals.push(device.path);
@@ -2329,6 +2330,9 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
           const identifiers = [device.vendorIdentifier, device.productIdentifier].filter(Boolean);
           if (identifiers.length > 0) {
             title += " (" + identifiers.join("|") + ")";
+          }
+          if (device.error) {
+            title = $.i18n('edt_dev_spec_usbrgb_controller_unusable', title);
           }
           enumTitleVals.push(title);
         }
@@ -2748,10 +2752,19 @@ function validateWledLedCount(hardwareLedCount) {
   }
 }
 
-// The controller the output selects: "auto" opens the first one found.
+// The controller the output selects: "auto" opens the first usable one.
 function selectedUsbRgbController() {
   const output = conf_editor.getEditor("root.specificOptions.output")?.getValue();
-  return output === "auto" ? usbRgbControllers[0] : usbRgbControllers.find(device => device.path === output);
+  return usbRgbControllers.find(device => output === "auto" ? !device.error : device.path === output);
+}
+
+// Shows why discovered controllers cannot be used, such as missing access rights.
+function showUsbRgbControllerErrors(controllers) {
+  const errors = controllers.filter(device => device.error)
+    .map(device => encodeHTML($.i18n('edt_dev_spec_usbrgb_controller_error', device.vendor, device.path, device.error)));
+  if (errors.length > 0) {
+    showInfoDialog('warning', $.i18n("conf_leds_config_warning"), errors.join("<br>") + "<br><br>" + $.i18n('edt_dev_spec_usbrgb_controller_access'));
+  }
 }
 
 // Like every select of the editor the header select holds strings, the device expects an integer.

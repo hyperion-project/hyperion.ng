@@ -15,6 +15,13 @@ constexpr int DefaultCurrentLimitMa = 2500;
 // Shorter than the 7 s the web UI waits for the reply.
 constexpr int IdentifyTimeMs = 5000;
 
+/// The text of a hidapi error, or of the last failed open or enumeration for no device.
+QString hidErrorText(hid_device* device)
+{
+	const wchar_t* const error = hid_error(device);
+	return error != nullptr ? QString::fromWCharArray(error) : QStringLiteral("unknown error");
+}
+
 /// Report I/O through hidapi.
 class HidApiDevice : public UsbRgbController::Hid
 {
@@ -39,11 +46,7 @@ public:
 	{
 		return hid_read_timeout(_device, report.data(), static_cast<size_t>(report.size()), timeoutMs);
 	}
-	QString error() override
-	{
-		const wchar_t* const error = hid_error(_device);
-		return error != nullptr ? QString::fromWCharArray(error) : QStringLiteral("unknown error");
-	}
+	QString error() override { return hidErrorText(_device); }
 
 private:
 	hid_device* _device;
@@ -123,33 +126,39 @@ QJsonObject LedDeviceUsbRgb::discover(const QJsonObject& /*params*/)
 		}
 		if (controller.isEmpty())
 		{
+			// The controller sends nothing before probe(), so it can name its vendor without access.
 			hid_device* const device = hid_open_path(info->path);
-			if (device == nullptr)
-			{
-				Debug(_log, "Cannot open %s to read its headers", QSTRING_CSTR(path));
-				continue;
-			}
 			HidApiDevice hid(device);
 			const QScopedPointer<UsbRgbController> candidate(UsbRgbController::create(id, hid));
-			if (candidate->probe())
+			if (device == nullptr)
 			{
-				controller = describe(*candidate);
+				const QString error = hidErrorText(nullptr);
+				Warning(_log, "Identified device candidate [VID %04x, PID %04x] but cannot open %s to read its headers: %s",
+					info->vendor_id, info->product_id, QSTRING_CSTR(path), QSTRING_CSTR(error));
+				controller = {{"vendor", candidate->vendor()}, {"error", error}};
 			}
 			else
 			{
-				Debug(_log, "%s: %s", QSTRING_CSTR(path), QSTRING_CSTR(candidate->lastError()));
+				if (candidate->probe())
+				{
+					controller = describe(*candidate);
+				}
+				else
+				{
+					Debug(_log, "Device candidate [VID %04x, PID %04x] %s failed with: %s",
+						info->vendor_id, info->product_id, QSTRING_CSTR(path), QSTRING_CSTR(candidate->lastError()));
+					controller = {{"vendor", candidate->vendor()}, {"error", candidate->lastError()}};
+				}
+				hid_close(device);
 			}
-			hid_close(device);
 		}
-		if (!controller.isEmpty())
+
+		QJsonObject properties = hidDeviceInfoToJson(*info);
+		for (auto it = controller.begin(); it != controller.end(); ++it)
 		{
-			QJsonObject properties = hidDeviceInfoToJson(*info);
-			for (auto it = controller.begin(); it != controller.end(); ++it)
-			{
-				properties.insert(it.key(), it.value());
-			}
-			devices.append(properties);
+			properties.insert(it.key(), it.value());
 		}
+		devices.append(properties);
 	}
 	hid_free_enumeration(deviceList);
 
@@ -199,12 +208,29 @@ int LedDeviceUsbRgb::open()
 	_devicePath = _output;
 	if (isAutomatic(_output))
 	{
+		_devicePath.clear();
+		QString problem;
 		const QJsonArray devices = discover({})["devices"].toArray();
-		if (devices.isEmpty())
+		for (const QJsonValue& value : devices)
 		{
-			return fail(QStringLiteral("No supported USB RGB controller found"));
+			const QJsonObject device = value.toObject();
+			if (!device.contains("error"))
+			{
+				_devicePath = device["path"].toString();
+				break;
+			}
+			if (problem.isEmpty())
+			{
+				problem = QStringLiteral("%1 controller %2 cannot be used: %3")
+					.arg(device["vendor"].toString(), device["path"].toString(), device["error"].toString());
+			}
 		}
-		_devicePath = devices.first()["path"].toString();
+		if (_devicePath.isEmpty())
+		{
+			// Retries cannot help a setup without a usable controller. But a controller that was
+			// open comes back after a USB reset, and its device node may need a moment for its rights.
+			return fail(problem.isEmpty() ? QStringLiteral("No supported USB RGB controller found") : problem, _wasOpened);
+		}
 	}
 
 	if (ProviderHID::open() < 0)
@@ -236,6 +262,7 @@ int LedDeviceUsbRgb::open()
 			.arg(header->name, board, QString::number(header->maxLeds), QString::number(getLedCount())), false);
 	}
 
+	_wasOpened = true;
 	const QMutexLocker locker(&openControllersMutex);
 	openControllers.insert(_devicePath, describe(*_controller));
 	return 0;
