@@ -19,24 +19,24 @@ constexpr int ReplyTimeoutMs = 500;
 
 struct ControllerClass
 {
+	template<typename Controller>
+	static constexpr ControllerClass of()
+	{
+		return {&Controller::supports,
+			[](UsbRgbController::Hid& hid, const UsbRgbController::DeviceId& id) -> std::unique_ptr<UsbRgbController> {
+				return std::make_unique<Controller>(hid, id);
+			}};
+	}
+
 	bool (*supports)(const UsbRgbController::DeviceId&);
 	std::unique_ptr<UsbRgbController> (*create)(UsbRgbController::Hid&, const UsbRgbController::DeviceId&);
 };
 
-template<typename Controller>
-constexpr ControllerClass controllerClass()
-{
-	return {&Controller::supports,
-		[](UsbRgbController::Hid& hid, const UsbRgbController::DeviceId& id) -> std::unique_ptr<UsbRgbController> {
-			return std::make_unique<Controller>(hid, id);
-		}};
-}
-
 const ControllerClass ControllerClasses[] = {
-	controllerClass<UsbRgbMsiMysticLight>(),
-	controllerClass<UsbRgbAsusAura>(),
-	controllerClass<UsbRgbGigabyteFusion2>(),
-	controllerClass<UsbRgbAsrockPolychrome>(),
+	ControllerClass::of<UsbRgbMsiMysticLight>(),
+	ControllerClass::of<UsbRgbAsusAura>(),
+	ControllerClass::of<UsbRgbGigabyteFusion2>(),
+	ControllerClass::of<UsbRgbAsrockPolychrome>(),
 };
 }
 
