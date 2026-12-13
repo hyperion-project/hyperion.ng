@@ -43,7 +43,7 @@ runs:
     - name: 🧪 Start container
       if: runner.os == 'Linux'
       shell: bash
-      run: docker compose --env-file "$RUNNER_TEMP/test-package.env" -f "${{ github.action_path }}/compose.yml" up -d
+      run: docker compose --env-file "$RUNNER_TEMP/test-package.env" -f "${{ github.action_path }}/compose.yml" up -d --quiet-pull
 
     - name: 🧪 Test WebUI
       if: runner.os == 'Linux'
