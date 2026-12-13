@@ -109,7 +109,14 @@ if(ENABLE_DEV_USB_HID OR ENABLE_DEV_FTDI)
 		endif()
 
 		if(LibUSB_VERSION)
-			message(STATUS "LibUSB version used: ${LibUSB_VERSION}")
+			define_property(TARGET PROPERTY LIBUSB_VERSION_PROPERTY
+				BRIEF_DOCS "Custom LibUSB version target property."
+				FULL_DOCS "Custom LibUSB version target property."
+			)
+
+			set_target_properties(usb-1.0 PROPERTIES
+				LIBUSB_VERSION_PROPERTY ${LibUSB_VERSION}
+			)
 		endif()
 	endif()
 endif()
@@ -192,7 +199,14 @@ if(ENABLE_DEV_FTDI)
 	endif()
 
 	if(TARGET libftdi AND LibFTDI1_VERSION)
-		message(STATUS "LibFTDI version used: ${LibFTDI1_VERSION}")
+		define_property(TARGET PROPERTY LIBFTDI_VERSION_PROPERTY
+			BRIEF_DOCS "Custom libftdi version target property."
+			FULL_DOCS "Custom libftdi version target property."
+		)
+
+		set_target_properties(libftdi PROPERTIES
+			LIBFTDI_VERSION_PROPERTY ${LibFTDI1_VERSION}
+		)
 	endif()
 endif()
 
@@ -259,8 +273,9 @@ if(ENABLE_DEV_USB_HID)
 		)
 	endif()
 
+	# Set HIDAPI version to the parent scope for configure summary
 	if(hidapi_VERSION)
-		message(STATUS "HIDAPI version used: ${hidapi_VERSION}")
+		set(hidapi_VERSION "${hidapi_VERSION}" PARENT_SCOPE)
 	endif()
 endif()
 
@@ -350,7 +365,14 @@ if(ENABLE_MDNS)
 
 		get_target_property(qmdnsengine_VERSION qmdnsengine VERSION)
 		if(qmdnsengine_VERSION)
-			message(STATUS "QMdnsEngine version used: ${qmdnsengine_VERSION}")
+			define_property(TARGET PROPERTY QMDNSENGINE_VERSION_PROPERTY
+				BRIEF_DOCS "Custom QMdnsEngine version target property."
+				FULL_DOCS "Custom QMdnsEngine version target property."
+			)
+
+			set_target_properties(qmdns PROPERTIES
+				QMDNSENGINE_VERSION_PROPERTY ${qmdnsengine_VERSION}
+			)
 		endif()
 	endif()
 endif()
@@ -370,7 +392,7 @@ if(ENABLE_FLATBUF_SERVER OR ENABLE_FLATBUF_CONNECT)
 			unset(FLATC_EXECUTABLE CACHE)
 			message(STATUS "Using pre-built dependencies path to find flatc compiler.")
 			find_program(FLATC_EXECUTABLE flatc HINTS "${PRE_BUILT_DEPS_DIR}/bin")
-		else()		
+		else()
 			message(STATUS "Attempting to locate flatc compiler...")
 			if(NOT FLATC_EXECUTABLE)
 				message(STATUS "'flatc' target not found. Searching for executable...")
@@ -464,7 +486,18 @@ if(ENABLE_FLATBUF_SERVER OR ENABLE_FLATBUF_CONNECT)
 			string(REGEX REPLACE ".*#define FLATBUFFERS_VERSION_MAJOR ([0-9]+).*" "\\1" flatbuffers_MAJOR_VERSION "${flatbuffers_version_str}")
 			string(REGEX REPLACE ".*#define FLATBUFFERS_VERSION_MINOR ([0-9]+).*" "\\1" flatbuffers_MINOR_VERSION "${flatbuffers_version_str}")
 			string(REGEX REPLACE ".*#define FLATBUFFERS_VERSION_REVISION ([0-9]+).*" "\\1" flatbuffers_REVISION_VERSION "${flatbuffers_version_str}")
-			message(STATUS "FlatBuffers version used: ${flatbuffers_MAJOR_VERSION}.${flatbuffers_MINOR_VERSION}.${flatbuffers_REVISION_VERSION}")
+			set(Flatbuffers_VERSION "${flatbuffers_MAJOR_VERSION}.${flatbuffers_MINOR_VERSION}.${flatbuffers_REVISION_VERSION}")
+		endif()
+
+		if(Flatbuffers_VERSION)
+			define_property(TARGET PROPERTY FLATBUFFERS_VERSION_PROPERTY
+				BRIEF_DOCS "Custom FlatBuffers version target property."
+				FULL_DOCS "Custom FlatBuffers version target property."
+			)
+
+			set_target_properties(FlatBuffers PROPERTIES
+				FLATBUFFERS_VERSION_PROPERTY ${Flatbuffers_VERSION}
+			)
 		endif()
 	endif()
 
@@ -685,14 +718,25 @@ if(ENABLE_PROTOBUF_SERVER)
 			target_link_libraries(ProtoBuf INTERFACE protobuf::libprotobuf)
 		endif()
 
-		# static protobuf version detection from: https://github.com/opencv/opencv/blob/4.x/cmake/OpenCVFindProtobuf.cmake
+		# protobuf version detection from: https://github.com/opencv/opencv/blob/4.x/cmake/OpenCVFindProtobuf.cmake
 		get_build_interface_include_directory(TARGET protobuf::libprotobuf OUTPUT PROTOBUF_INCLUDE_DIR)
 		if(PROTOBUF_INCLUDE_DIR AND EXISTS "${PROTOBUF_INCLUDE_DIR}/google/protobuf/stubs/common.h")
 			file(STRINGS "${PROTOBUF_INCLUDE_DIR}/google/protobuf/stubs/common.h" ver REGEX "#define GOOGLE_PROTOBUF_VERSION [0-9]+")
 			string(REGEX MATCHALL "[0-9]+" ver ${ver})
 			math(EXPR minor "${ver} / 1000 % 1000")
 			math(EXPR patch "${ver} % 1000")
-			message(STATUS "Protocol Buffers version used: ${minor}.${patch}")
+			set(Protobuf_VERSION "${minor}.${patch}")
+		endif()
+
+		if(Protobuf_VERSION)
+			define_property(TARGET PROPERTY PROTOBUF_VERSION_PROPERTY
+				BRIEF_DOCS "Custom Protocol Buffers version target property."
+				FULL_DOCS "Custom Protocol Buffers version target property."
+			)
+
+			set_target_properties(ProtoBuf PROPERTIES
+				PROTOBUF_VERSION_PROPERTY ${Protobuf_VERSION}
+			)
 		endif()
 	endif()
 

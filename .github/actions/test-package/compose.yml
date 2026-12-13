@@ -7,8 +7,9 @@ services:
     pull_policy: always
     command: |
       /bin/bash -c "
-      apt-get -o Acquire::Languages=none update && apt-get install -y --no-install-recommends /packages/*.deb
-      /usr/share/hyperion/bin/hyperiond -d --service"
+      mkdir -p /opt/hyperion
+      tar --strip-components=1 -C /opt/hyperion -xzf /packages/*.tar.gz share/hyperion
+      exec /opt/hyperion/bin/hyperiond -d --service
     ports:
       - "19400:19400"
       - "19444:19444"
