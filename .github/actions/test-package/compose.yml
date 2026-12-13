@@ -9,7 +9,7 @@ services:
       /bin/bash -c "
       mkdir -p /opt/hyperion
       tar --strip-components=1 -C /opt/hyperion -xzf /packages/*.tar.gz share/hyperion
-      exec /opt/hyperion/bin/hyperiond -d --service
+      /opt/hyperion/bin/hyperiond -d --service"
     ports:
       - "19400:19400"
       - "19444:19444"
