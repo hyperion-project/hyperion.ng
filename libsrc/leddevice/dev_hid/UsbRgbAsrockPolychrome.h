@@ -3,8 +3,6 @@
 
 #include "UsbRgbController.h"
 
-#include <array>
-
 ///
 /// ASRock Polychrome USB controllers, as documented by OpenRGB's PolychromeUSBController.
 /// Drives the addressable headers in direct ("Chroma Connect") mode. Older boards with an
@@ -20,22 +18,22 @@ public:
 protected:
 	bool readInfo() override;
 	bool enterDirectMode() override;
-	bool sendColors(const std::vector<ColorRgb>& colors) override;
+	bool sendColors(const QVector<ColorRgb>& colors) override;
 	bool restore() override;
 
 private:
-	using ZoneSizes = std::array<uint8_t, 8>;
-
 	bool request(std::initializer_list<uint8_t> bytes, Report& reply, const char* what);
-	bool writeConfig(uint8_t config, const uint8_t* values, size_t count, const char* what);
-	bool isPresent(size_t zone) const;
+	bool writeConfig(uint8_t config, const Report& values, const char* what);
+	bool isPresent(int zone) const;
 	uint8_t zone() const;
 
-	std::string _product;
-	ZoneSizes _zoneSizes{};
+	QString _product;
+	/// LED count setting of each zone
+	Report _zoneSizes;
 	uint8_t _rgSwap = 0;
 	uint8_t _presentZones = 0;
-	std::array<uint8_t, 5> _savedZone{};
+	/// Mode, the three color bytes and the speed of the zone before start()
+	Report _savedZone;
 };
 
 #endif // USBRGBASROCKPOLYCHROME_H

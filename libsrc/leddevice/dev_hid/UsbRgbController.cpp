@@ -5,8 +5,10 @@
 #include "UsbRgbGigabyteFusion2.h"
 #include "UsbRgbMsiMysticLight.h"
 
-#include <iterator>
-#include <thread>
+#include <QThread>
+
+#include <algorithm>
+#include <utility>
 
 namespace
 {
@@ -23,13 +25,13 @@ struct ControllerClass
 	static constexpr ControllerClass of()
 	{
 		return {&Controller::supports,
-			[](UsbRgbController::Hid& hid, const UsbRgbController::DeviceId& id) -> std::unique_ptr<UsbRgbController> {
-				return std::make_unique<Controller>(hid, id);
+			[](UsbRgbController::Hid& hid, const UsbRgbController::DeviceId& id) -> UsbRgbController* {
+				return new Controller(hid, id);
 			}};
 	}
 
 	bool (*supports)(const UsbRgbController::DeviceId&);
-	std::unique_ptr<UsbRgbController> (*create)(UsbRgbController::Hid&, const UsbRgbController::DeviceId&);
+	UsbRgbController* (*create)(UsbRgbController::Hid&, const UsbRgbController::DeviceId&);
 };
 
 const ControllerClass ControllerClasses[] = {
@@ -38,31 +40,37 @@ const ControllerClass ControllerClasses[] = {
 	ControllerClass::of<UsbRgbGigabyteFusion2>(),
 	ControllerClass::of<UsbRgbAsrockPolychrome>(),
 };
-}
 
-UsbRgbController::UsbRgbController(Hid& hid, std::string vendor, std::chrono::milliseconds reportGap)
-	: _hid(hid)
-	, _vendor(std::move(vendor))
-	, _reportGap(reportGap)
-{
-}
-
-bool UsbRgbController::isSupported(const DeviceId& id)
-{
-	return std::any_of(std::begin(ControllerClasses), std::end(ControllerClasses),
-		[&id](const ControllerClass& controllerClass) { return controllerClass.supports(id); });
-}
-
-std::unique_ptr<UsbRgbController> UsbRgbController::create(const DeviceId& id, Hid& hid)
+const ControllerClass* findControllerClass(const UsbRgbController::DeviceId& id)
 {
 	for (const ControllerClass& controllerClass : ControllerClasses)
 	{
 		if (controllerClass.supports(id))
 		{
-			return controllerClass.create(hid, id);
+			return &controllerClass;
 		}
 	}
 	return nullptr;
+}
+}
+
+UsbRgbController::UsbRgbController(Hid& hid, const QString& vendor, int reportGapMs)
+	: _hid(hid)
+	, _vendor(vendor)
+	, _reportGapMs(reportGapMs)
+{
+	_clock.start();
+}
+
+bool UsbRgbController::isSupported(const DeviceId& id)
+{
+	return findControllerClass(id) != nullptr;
+}
+
+UsbRgbController* UsbRgbController::create(const DeviceId& id, Hid& hid)
+{
+	const ControllerClass* const controllerClass = findControllerClass(id);
+	return controllerClass != nullptr ? controllerClass->create(hid, id) : nullptr;
 }
 
 bool UsbRgbController::probe()
@@ -72,18 +80,23 @@ bool UsbRgbController::probe()
 	{
 		return false;
 	}
-	if (_headers.empty())
+	if (_headers.isEmpty())
 	{
-		return fail(_board + " has no addressable header");
+		return fail(QStringLiteral("%1 has no addressable header").arg(_board));
 	}
 	return true;
 }
 
 const UsbRgbController::Header* UsbRgbController::findHeader(int number) const
 {
-	const auto header = std::find_if(_headers.begin(), _headers.end(),
-		[number](const Header& candidate) { return candidate.number == number; });
-	return header != _headers.end() ? &*header : nullptr;
+	for (const Header& header : _headers)
+	{
+		if (header.number == number)
+		{
+			return &header;
+		}
+	}
+	return nullptr;
 }
 
 bool UsbRgbController::start(int header, int ledCount)
@@ -93,33 +106,34 @@ bool UsbRgbController::start(int header, int ledCount)
 		return true;
 	}
 
-	_header = findHeader(header);
-	if (_header == nullptr)
+	const Header* const found = findHeader(header);
+	if (found == nullptr)
 	{
-		return fail(_board + " has no addressable header " + std::to_string(header));
+		return fail(QStringLiteral("%1 has no addressable header %2").arg(_board, QString::number(header)));
 	}
-	if (ledCount < 1 || ledCount > _header->maxLeds)
+	if (ledCount < 1 || ledCount > found->maxLeds)
 	{
-		return fail(_header->name + " takes 1 to " + std::to_string(_header->maxLeds) + " LEDs, not " +
-			std::to_string(ledCount));
+		return fail(QStringLiteral("%1 takes 1 to %2 LEDs, not %3")
+			.arg(found->name, QString::number(found->maxLeds), QString::number(ledCount)));
 	}
+	_header = *found;
 	_ledCount = ledCount;
 	_started = enterDirectMode();
 	return _started;
 }
 
-bool UsbRgbController::write(const std::vector<ColorRgb>& colors)
+bool UsbRgbController::write(const QVector<ColorRgb>& colors)
 {
 	if (!_started)
 	{
-		return fail("Per-LED mode is not selected");
+		return fail(QStringLiteral("Per-LED mode is not selected"));
 	}
-	if (colors.size() == static_cast<size_t>(_ledCount))
+	if (colors.size() == _ledCount)
 	{
 		return sendColors(colors);
 	}
-	std::vector<ColorRgb> frame(colors.begin(), colors.begin() + (std::min)(colors.size(), static_cast<size_t>(_ledCount)));
-	frame.resize(static_cast<size_t>(_ledCount), ColorRgb{0, 0, 0});
+	QVector<ColorRgb> frame = colors.mid(0, _ledCount);
+	frame.insert(frame.size(), _ledCount - frame.size(), ColorRgb{0, 0, 0});
 	return sendColors(frame);
 }
 
@@ -133,19 +147,29 @@ bool UsbRgbController::stop()
 	return restore();
 }
 
-void UsbRgbController::addHeader(int number, std::string name, int maxLeds)
+void UsbRgbController::addHeader(int number, const QString& name, int maxLeds)
 {
-	_headers.push_back({number, std::move(name), maxLeds});
+	_headers.append({number, name, maxLeds});
 }
 
-UsbRgbController::Report UsbRgbController::report(size_t size, std::initializer_list<uint8_t> bytes)
+UsbRgbController::Report UsbRgbController::report(int size, std::initializer_list<uint8_t> bytes)
 {
-	Report report(size);
-	std::copy_n(bytes.begin(), (std::min)(bytes.size(), size), report.begin());
+	Report report(size, 0);
+	std::copy_n(bytes.begin(), qMin(static_cast<int>(bytes.size()), size), report.begin());
 	return report;
 }
 
-bool UsbRgbController::fail(const std::string& message)
+QString UsbRgbController::text(const Report& report, int offset, int maxLength)
+{
+	QString text;
+	for (int i = offset; i < qMin(offset + maxLength, static_cast<int>(report.size())) && report.at(i) != 0; ++i)
+	{
+		text += QLatin1Char(static_cast<char>(report.at(i)));
+	}
+	return text;
+}
+
+bool UsbRgbController::fail(const QString& message)
 {
 	_lastError = message;
 	return false;
@@ -153,37 +177,41 @@ bool UsbRgbController::fail(const std::string& message)
 
 void UsbRgbController::pace()
 {
-	std::this_thread::sleep_until(_nextReport);
-	_nextReport = std::chrono::steady_clock::now() + _reportGap;
+	const qint64 waitUs = (_nextReportNs - _clock.nsecsElapsed()) / 1000;
+	if (waitUs > 0)
+	{
+		QThread::usleep(static_cast<unsigned long>(waitUs));
+	}
+	_nextReportNs = _clock.nsecsElapsed() + qint64{_reportGapMs} * 1000000;
 }
 
-void UsbRgbController::delayNextReport(std::chrono::milliseconds delay)
+void UsbRgbController::delayNextReport(int delayMs)
 {
-	_nextReport = (std::max)(_nextReport, std::chrono::steady_clock::now() + delay);
+	_nextReportNs = qMax(_nextReportNs, _clock.nsecsElapsed() + qint64{delayMs} * 1000000);
 }
 
 bool UsbRgbController::sendFeature(const Report& report, const char* what)
 {
 	pace();
-	if (_hid.sendFeatureReport(report.data(), report.size()) != static_cast<int>(report.size()))
+	if (_hid.sendFeatureReport(report) != report.size())
 	{
-		return fail(std::string("Failed to send ") + what + ": " + _hid.error());
+		return fail(QStringLiteral("Failed to send %1: %2").arg(QLatin1String(what), _hid.error()));
 	}
 	return true;
 }
 
-bool UsbRgbController::getFeature(Report& report, size_t minLength, const char* what)
+bool UsbRgbController::getFeature(Report& report, int minLength, const char* what)
 {
 	pace();
 	const uint8_t reportId = report.at(0);
-	const int length = _hid.getFeatureReport(report.data(), report.size());
+	const int length = _hid.getFeatureReport(report);
 	if (length < 0)
 	{
-		return fail(std::string("Failed to read ") + what + ": " + _hid.error());
+		return fail(QStringLiteral("Failed to read %1: %2").arg(QLatin1String(what), _hid.error()));
 	}
-	if (static_cast<size_t>(length) < minLength || report[0] != reportId)
+	if (length < minLength || report.at(0) != reportId)
 	{
-		return fail(std::string("Unexpected ") + what + " of " + std::to_string(length) + " bytes");
+		return fail(QStringLiteral("Unexpected %1 of %2 bytes").arg(QLatin1String(what), QString::number(length)));
 	}
 	return true;
 }
@@ -191,9 +219,9 @@ bool UsbRgbController::getFeature(Report& report, size_t minLength, const char* 
 bool UsbRgbController::sendOutput(const Report& report, const char* what)
 {
 	pace();
-	if (_hid.write(report.data(), report.size()) != static_cast<int>(report.size()))
+	if (_hid.write(report) != report.size())
 	{
-		return fail(std::string("Failed to send ") + what + ": " + _hid.error());
+		return fail(QStringLiteral("Failed to send %1: %2").arg(QLatin1String(what), _hid.error()));
 	}
 	return true;
 }
@@ -204,46 +232,49 @@ bool UsbRgbController::exchange(const Report& request, Report& reply, const char
 	{
 		return false;
 	}
-	const int length = _hid.read(reply.data(), reply.size(), ReplyTimeoutMs);
+	const int length = _hid.read(reply, ReplyTimeoutMs);
 	if (length < 0)
 	{
-		return fail(std::string("Failed to read the reply to ") + what + ": " + _hid.error());
+		return fail(QStringLiteral("Failed to read the reply to %1: %2").arg(QLatin1String(what), _hid.error()));
 	}
 	if (length == 0)
 	{
-		return fail(std::string("No reply to ") + what);
+		return fail(QStringLiteral("No reply to %1").arg(QLatin1String(what)));
 	}
 	return true;
 }
 
-void UsbRgbController::putColors(uint8_t* out, const ColorRgb* colors, size_t count, ChannelOrder order)
+void UsbRgbController::putColors(Report& out, int offset, const QVector<ColorRgb>& colors, int first, int count, ChannelOrder order)
 {
-	for (size_t i = 0; i < count; ++i, out += 3)
+	Q_ASSERT(offset + count * 3 <= out.size() && first + count <= colors.size());
+	uint8_t* bytes = out.data() + offset;
+	for (int i = first; i < first + count; ++i, bytes += 3)
 	{
-		out[order.red] = colors[i].red;
-		out[order.green] = colors[i].green;
-		out[order.blue] = colors[i].blue;
+		const ColorRgb& color = colors.at(i);
+		bytes[order.red] = color.red;
+		bytes[order.green] = color.green;
+		bytes[order.blue] = color.blue;
 	}
 }
 
-void UsbRgbController::scale(std::vector<ColorRgb>& colors, int brightness, int currentLimitMa)
+void UsbRgbController::scale(QVector<ColorRgb>& colors, int brightness, int currentLimitMa)
 {
-	int64_t numerator = brightness;
-	int64_t denominator = 100;
+	qint64 numerator = brightness;
+	qint64 denominator = 100;
 	if (currentLimitMa > 0)
 	{
-		int64_t channelSum = 0;
-		for (const ColorRgb& color : colors)
+		qint64 channelSum = 0;
+		for (const ColorRgb& color : std::as_const(colors))
 		{
 			channelSum += color.red + color.green + color.blue;
 		}
 
 		// Black LEDs still draw standby current. A wide budget also handles large external supplies.
-		const int64_t channelBudget = (int64_t{currentLimitMa} - minimumCurrentLimitMa(static_cast<int>(colors.size())))
+		const qint64 channelBudget = (qint64{currentLimitMa} - minimumCurrentLimitMa(static_cast<int>(colors.size())))
 			* 255 / FullChannelCurrentMa;
 		if (channelSum > 0 && brightness * channelSum > 100 * channelBudget)
 		{
-			numerator = (std::max)(channelBudget, int64_t{0});
+			numerator = qMax(channelBudget, qint64{0});
 			denominator = channelSum;
 		}
 	}
@@ -264,23 +295,23 @@ int UsbRgbController::minimumCurrentLimitMa(int ledCount)
 	return ledCount * IdleCurrentMaPerLed;
 }
 
-std::vector<ColorRgb> UsbRgbController::ruler(int ledCount)
+QVector<ColorRgb> UsbRgbController::ruler(int ledCount)
 {
-	std::vector<ColorRgb> colors;
-	colors.reserve(static_cast<size_t>((std::max)(ledCount, 0)));
+	QVector<ColorRgb> colors;
+	colors.reserve(qMax(ledCount, 0));
 	for (int position = 1; position <= ledCount; ++position)
 	{
 		if (position % 50 == 0)
 		{
-			colors.emplace_back(0, 0, 255);
+			colors.append(ColorRgb{0, 0, 255});
 		}
 		else if (position % 10 == 0)
 		{
-			colors.emplace_back(255, 0, 0);
+			colors.append(ColorRgb{255, 0, 0});
 		}
 		else
 		{
-			colors.emplace_back(24, 24, 24);
+			colors.append(ColorRgb{24, 24, 24});
 		}
 	}
 	return colors;

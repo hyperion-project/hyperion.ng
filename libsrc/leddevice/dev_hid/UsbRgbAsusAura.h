@@ -18,7 +18,7 @@ public:
 protected:
 	bool readInfo() override;
 	bool enterDirectMode() override;
-	bool sendColors(const std::vector<ColorRgb>& colors) override;
+	bool sendColors(const QVector<ColorRgb>& colors) override;
 	bool restore() override;
 
 private:

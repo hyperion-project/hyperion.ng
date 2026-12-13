@@ -5,12 +5,13 @@
 #include "../libsrc/leddevice/dev_hid/UsbRgbController.h"
 #include "../libsrc/leddevice/dev_hid/UsbRgbMsiMysticLight.h"
 
+#include <QQueue>
+#include <QScopedPointer>
+#include <QTextStream>
+
 #include <algorithm>
 #include <climits>
-#include <deque>
 #include <functional>
-#include <iostream>
-#include <numeric>
 
 // Runs each controller's start/write/stop sequence against a fake HID device and checks the
 // reports byte by byte.
@@ -21,11 +22,17 @@ using Report = UsbRgbController::Report;
 using DeviceId = UsbRgbController::DeviceId;
 
 /// A report of the given size that starts with the given bytes, the rest zero.
-Report bytes(size_t size, std::initializer_list<uint8_t> head)
+Report bytes(int size, std::initializer_list<uint8_t> head)
 {
-	Report report(size);
+	Report report(size, 0);
 	std::copy(head.begin(), head.end(), report.begin());
 	return report;
+}
+
+/// The given bytes of a text.
+void putText(Report& report, int offset, const QByteArray& text)
+{
+	std::copy(text.begin(), text.end(), report.begin() + offset);
 }
 
 /// Records the reports sent and answers requests.
@@ -38,107 +45,109 @@ public:
 		Report data;
 	};
 
-	std::vector<Sent> sent;
+	QVector<Sent> sent;
 	/// Returns the feature report to read, given the last feature report sent.
 	std::function<Report(const Report& lastFeature)> featureReply;
 	/// Returns the input report in reply to an output report, or an empty one for none.
 	std::function<Report(const Report& output)> inputReply;
 
-	int sendFeatureReport(const uint8_t* data, size_t length) override
+	int sendFeatureReport(const Report& report) override
 	{
-		sent.push_back({'F', Report(data, data + length)});
-		_lastFeature = sent.back().data;
-		return static_cast<int>(length);
+		sent.append({'F', report});
+		_lastFeature = report;
+		return static_cast<int>(report.size());
 	}
 
-	int getFeatureReport(uint8_t* data, size_t length) override
+	int getFeatureReport(Report& report) override
 	{
-		if (!featureReply)
-		{
-			return -1;
-		}
-		const Report reply = featureReply(_lastFeature);
-		const size_t count = (std::min)(length, reply.size());
-		std::copy_n(reply.begin(), count, data);
-		return static_cast<int>(count);
+		return featureReply ? copyTo(report, featureReply(_lastFeature)) : -1;
 	}
 
-	int write(const uint8_t* data, size_t length) override
+	int write(const Report& report) override
 	{
-		sent.push_back({'O', Report(data, data + length)});
+		sent.append({'O', report});
 		if (inputReply)
 		{
-			const Report reply = inputReply(sent.back().data);
-			if (!reply.empty())
+			const Report reply = inputReply(report);
+			if (!reply.isEmpty())
 			{
-				_input.push_back(reply);
+				_input.enqueue(reply);
 			}
 		}
-		return static_cast<int>(length);
+		return static_cast<int>(report.size());
 	}
 
-	int read(uint8_t* data, size_t length, int /*timeoutMs*/) override
+	int read(Report& report, int /*timeoutMs*/) override
 	{
-		if (_input.empty())
-		{
-			return 0;
-		}
-		const size_t count = (std::min)(length, _input.front().size());
-		std::copy_n(_input.front().begin(), count, data);
-		_input.pop_front();
-		return static_cast<int>(count);
+		return _input.isEmpty() ? 0 : copyTo(report, _input.dequeue());
 	}
 
-	std::string error() override { return "fake error"; }
+	QString error() override { return QStringLiteral("fake error"); }
 
 	/// Returns the reports sent since the last call.
-	std::vector<Sent> take()
+	QVector<Sent> take()
 	{
-		std::vector<Sent> result;
+		QVector<Sent> result;
 		result.swap(sent);
 		return result;
 	}
 
 private:
+	/// Copies as much of reply as fits into report, as hidapi does.
+	static int copyTo(Report& report, const Report& reply)
+	{
+		const int count = static_cast<int>(qMin(report.size(), reply.size()));
+		std::copy_n(reply.constBegin(), count, report.begin());
+		return count;
+	}
+
 	Report _lastFeature;
-	std::deque<Report> _input;
+	QQueue<Report> _input;
 };
 
-DeviceId deviceId(uint16_t vendorId, uint16_t productId, uint16_t usagePage = 0, uint16_t usage = 0, std::wstring serial = {})
+DeviceId deviceId(uint16_t vendorId, uint16_t productId, uint16_t usagePage = 0, uint16_t usage = 0, const QString& serial = {})
 {
 	DeviceId id;
 	id.vendorId = vendorId;
 	id.productId = productId;
 	id.usagePage = usagePage;
 	id.usage = usage;
-	id.serialNumber = std::move(serial);
+	id.serialNumber = serial;
 	return id;
 }
 
-std::vector<ColorRgb> colorRamp(size_t count)
+QVector<ColorRgb> colorRamp(int count)
 {
-	std::vector<ColorRgb> colors;
-	for (size_t i = 0; i < count; ++i)
+	QVector<ColorRgb> colors;
+	for (int i = 0; i < count; ++i)
 	{
-		colors.emplace_back(static_cast<uint8_t>(i), static_cast<uint8_t>(i + 100), static_cast<uint8_t>(i + 200));
+		colors.append(ColorRgb{static_cast<uint8_t>(i), static_cast<uint8_t>(i + 100), static_cast<uint8_t>(i + 200)});
 	}
 	return colors;
 }
 
+int channelSum(const QVector<ColorRgb>& colors)
+{
+	int sum = 0;
+	for (const ColorRgb& color : colors)
+	{
+		sum += color.red + color.green + color.blue;
+	}
+	return sum;
+}
+
 void checkScaling()
 {
-	std::vector<ColorRgb> white(150, ColorRgb{255, 255, 255});
+	const QVector<ColorRgb> white(150, ColorRgb{255, 255, 255});
 	auto scaled = [&white](int brightness, int currentLimitMa) {
-		std::vector<ColorRgb> colors = white;
+		QVector<ColorRgb> colors = white;
 		UsbRgbController::scale(colors, brightness, currentLimitMa);
 		return colors;
 	};
 
 	const auto limited = scaled(80, 2500);
 	assert(limited.front().red == 66 && limited.back().blue == 66);
-	const int energyUnits = std::accumulate(limited.begin(), limited.end(), 0,
-		[](int sum, const ColorRgb& color) { return sum + color.red + color.green + color.blue; });
-	assert(energyUnits * 20 <= (2500 - UsbRgbController::minimumCurrentLimitMa(150)) * 255);
+	assert(channelSum(limited) * 20 <= (2500 - UsbRgbController::minimumCurrentLimitMa(150)) * 255);
 	assert(scaled(80, 6000).front().red == 165);
 	assert(scaled(80, 0).front().red == 204);
 	assert(scaled(80, INT_MAX).front().red == 204);
@@ -146,7 +155,7 @@ void checkScaling()
 	assert(scaled(80, 150).front().red == 0); // Only the standby current fits.
 	assert(scaled(100, 0).front().red == 255);
 
-	std::vector<ColorRgb> colors{{200, 150, 100}};
+	QVector<ColorRgb> colors{{200, 150, 100}};
 	UsbRgbController::scale(colors, 80, 2500);
 	assert(colors[0].red == 160 && colors[0].green == 120 && colors[0].blue == 80);
 
@@ -156,22 +165,24 @@ void checkScaling()
 	assert(ruler[9].red == 255 && ruler[9].green == 0 && ruler[9].blue == 0);
 	assert(ruler[49].red == 0 && ruler[49].blue == 255 && ruler[199].blue == 255);
 	// All 200 positions stay below the default current limit.
-	std::vector<ColorRgb> rulerScaled = ruler;
+	QVector<ColorRgb> rulerScaled = ruler;
 	UsbRgbController::scale(rulerScaled, 80, 2500);
 	assert(rulerScaled[0].red == 19 && rulerScaled[9].red == 204 && rulerScaled[199].blue == 204);
 }
 
 void checkMsi()
 {
-	assert(UsbRgbMsiMysticLight::boardId(0x1462, 0x7D90, L"") == 0x7D90);
-	assert(UsbRgbMsiMysticLight::boardId(0x0DB0, 0x0076, L"7E12A1B2C3D4") == 0x7E12);
-	assert(UsbRgbMsiMysticLight::boardId(0x0DB0, 0x0076, L"7e1") == 0);
-	assert(UsbRgbMsiMysticLight::boardId(0x0DB0, 0x0076, L"7G12A1B2C3D4") == 0);
-	assert(UsbRgbMsiMysticLight::boardId(0x0DB0, 0x0077, L"7E12A1B2C3D4") == 0);
-	assert(UsbRgbMsiMysticLight::boardId(0x046D, 0xC534, L"") == 0);
+	assert(UsbRgbMsiMysticLight::boardId(0x1462, 0x7D90, QString()) == 0x7D90);
+	assert(UsbRgbMsiMysticLight::boardId(0x0DB0, 0x0076, QStringLiteral("7E12A1B2C3D4")) == 0x7E12);
+	assert(UsbRgbMsiMysticLight::boardId(0x0DB0, 0x0076, QStringLiteral("7e12a1b2c3d4")) == 0x7E12);
+	assert(UsbRgbMsiMysticLight::boardId(0x0DB0, 0x0076, QStringLiteral("7e1")) == 0);
+	assert(UsbRgbMsiMysticLight::boardId(0x0DB0, 0x0076, QStringLiteral("7G12A1B2C3D4")) == 0);
+	assert(UsbRgbMsiMysticLight::boardId(0x0DB0, 0x0076, QStringLiteral("+7E1A1B2C3D4")) == 0);
+	assert(UsbRgbMsiMysticLight::boardId(0x0DB0, 0x0077, QStringLiteral("7E12A1B2C3D4")) == 0);
+	assert(UsbRgbMsiMysticLight::boardId(0x046D, 0xC534, QString()) == 0);
 
 	assert(UsbRgbController::isSupported(deviceId(0x1462, 0x7D90, 0x0001, 0x0000)));
-	assert(UsbRgbController::isSupported(deviceId(0x0DB0, 0x0076, 0x0000, 0x0000, L"7D9022120204")));
+	assert(UsbRgbController::isSupported(deviceId(0x0DB0, 0x0076, 0x0000, 0x0000, QStringLiteral("7D9022120204"))));
 	assert(!UsbRgbController::isSupported(deviceId(0x1462, 0x7D90, 0xFF00, 0x0001)));
 	assert(!UsbRgbController::isSupported(deviceId(0x1462, 0x7B93))); // Zone-based only
 
@@ -181,12 +192,12 @@ void checkMsi()
 	hid.featureReply = [&settings](const Report&) { return settings; };
 
 	{
-		const auto controller = UsbRgbController::create(deviceId(0x1462, 0x7C67, 0x0001), hid);
+		const QScopedPointer<UsbRgbController> controller(UsbRgbController::create(deviceId(0x1462, 0x7C67, 0x0001), hid));
 		assert(controller->probe() && controller->headers().size() == 1);
 		assert(controller->findHeader(2) == nullptr);
 	}
 
-	const auto controller = UsbRgbController::create(deviceId(0x0DB0, 0x0076, 0x0001, 0, L"7D9022120204"), hid);
+	const QScopedPointer<UsbRgbController> controller(UsbRgbController::create(deviceId(0x0DB0, 0x0076, 0x0001, 0, QStringLiteral("7D9022120204")), hid));
 	assert(controller->vendor() == "MSI");
 	assert(controller->probe() && controller->board() == "MS-7D90");
 	assert(controller->headers().size() == 2);
@@ -200,7 +211,7 @@ void checkMsi()
 	assert(sent.size() == 2 && sent[0].type == 'F' && sent[0].data.size() == 185);
 	const Report& direct = sent[0].data;
 	assert(direct[31] == 0x25 && direct[35] == 0x29 && direct[39] == 0x80 && direct[41] == 200);
-	assert(direct[42] == 0xff && direct[74] == 0x25 && direct[82] == 0xf1 && direct.back() == 0);
+	assert(direct[42] == 0xff && direct[74] == 0x25 && direct[82] == 0xf1 && direct.last() == 0);
 	assert(sent[1].data == bytes(725, {0x53, 0x25, 0x04, 0x00, 0x00}));
 	assert(controller->start(1, 150) && hid.take().empty()); // Started already
 
@@ -211,7 +222,7 @@ void checkMsi()
 	assert(controller->stop());
 	sent = hid.take();
 	Report saved = settings;
-	saved.back() = 0;
+	saved.last() = 0;
 	assert(sent.size() == 2 && sent[0].data == bytes(725, {0x53, 0x25, 0x04, 0x00, 0x00}) && sent[1].data == saved);
 	assert(controller->stop() && hid.take().empty());
 
@@ -229,14 +240,14 @@ void checkAsus()
 	assert(!UsbRgbController::isSupported(deviceId(0x0B05, 0x19AF, 0x0001, 0x0006)));
 	assert(!UsbRgbController::isSupported(deviceId(0x0B05, 0x1867))); // Addressable controller, no motherboard
 
-	std::string firmware = "AULA3-6K75-0207";
+	QByteArray firmware = "AULA3-6K75-0207";
 	FakeHid hid;
 	hid.inputReply = [&firmware](const Report& output) {
 		Report reply = bytes(65, {0xEC});
 		if (output[1] == 0x82)
 		{
 			reply[1] = 0x02;
-			std::copy(firmware.begin(), firmware.end(), reply.begin() + 2);
+			putText(reply, 2, firmware);
 		}
 		else if (output[1] == 0xB0)
 		{
@@ -251,7 +262,7 @@ void checkAsus()
 		return reply;
 	};
 
-	const auto controller = UsbRgbController::create(deviceId(0x0B05, 0x18F3), hid);
+	const QScopedPointer<UsbRgbController> controller(UsbRgbController::create(deviceId(0x0B05, 0x18F3), hid));
 	assert(controller->vendor() == "ASUS");
 	assert(controller->probe() && controller->board() == "AULA3-6K75-0207");
 	assert(controller->headers().size() == 3 && controller->headers()[2].number == 3 && controller->headers()[2].maxLeds == 500);
@@ -267,9 +278,9 @@ void checkAsus()
 	assert(controller->write(colors));
 	sent = hid.take();
 	assert(sent.size() == 2);
-	assert(std::equal(sent[0].data.begin(), sent[0].data.begin() + 8, bytes(8, {0xEC, 0x40, 0x01, 0x00, 20, 0, 100, 200}).begin()));
+	assert(sent[0].data.mid(0, 8) == bytes(8, {0xEC, 0x40, 0x01, 0x00, 20, 0, 100, 200}));
 	assert(sent[0].data[5 + 19 * 3] == 19 && sent[0].data[64] == 219); // 20 LEDs fill the report.
-	assert(std::equal(sent[1].data.begin(), sent[1].data.begin() + 8, bytes(8, {0xEC, 0x40, 0x81, 20, 10, 20, 120, 220}).begin()));
+	assert(sent[1].data.mid(0, 8) == bytes(8, {0xEC, 0x40, 0x81, 20, 10, 20, 120, 220}));
 
 	assert(controller->stop());
 	sent = hid.take();
@@ -285,9 +296,9 @@ void checkAsus()
 
 	// AULA3-AR32 counts the addressable headers first.
 	firmware = "AULA3-AR32-0218";
-	const auto ar32 = UsbRgbController::create(deviceId(0x0B05, 0x19AF, 0xFF72, 0x00A1), hid);
+	const QScopedPointer<UsbRgbController> ar32(UsbRgbController::create(deviceId(0x0B05, 0x19AF, 0xFF72, 0x00A1), hid));
 	assert(ar32->probe() && ar32->start(2, 10));
-	assert(hid.take().back().data == bytes(65, {0xEC, 0x35, 0x01, 0x00, 0x00, 0xFF}));
+	assert(hid.take().last().data == bytes(65, {0xEC, 0x35, 0x01, 0x00, 0x00, 0xFF}));
 }
 
 void checkGigabyte()
@@ -300,8 +311,8 @@ void checkGigabyte()
 	info[8] = 0x22;   // D_LED1 and D_LED2 set to 256 LEDs
 	info[9] = 0x44;
 	info[11] = 0x02;  // Lamp array supported
-	const std::string product = "IT5702-GIGABYTE V1.0.10.0";
-	std::copy(product.begin(), product.end(), info.begin() + 12);
+	const QByteArray product = "IT5702-GIGABYTE V1.0.10.0";
+	putText(info, 12, product);
 	info[44] = 0x02;  // D_LED1 GRB: blue at 2, green at 0, red at 1
 	info[46] = 0x01;
 	info[48] = 0x02;  // D_LED2 RGB: blue at 2, green at 1, red at 0
@@ -315,9 +326,9 @@ void checkGigabyte()
 	FakeHid hid;
 	hid.featureReply = [&](const Report& lastFeature) { return lastFeature[1] == 0x61 ? calibration : info; };
 
-	const auto controller = UsbRgbController::create(deviceId(0x048D, 0x5702, 0xFF89, 0x00CC), hid);
+	const QScopedPointer<UsbRgbController> controller(UsbRgbController::create(deviceId(0x048D, 0x5702, 0xFF89, 0x00CC), hid));
 	assert(controller->vendor() == "Gigabyte");
-	assert(controller->probe() && controller->board() == product);
+	assert(controller->probe() && controller->board() == QLatin1String(product));
 	assert(controller->headers().size() == 2 && controller->headers()[1].name == "D_LED2" && controller->headers()[1].maxLeds == 1024);
 	auto sent = hid.take();
 	assert(sent.size() == 1 && sent[0].data == bytes(64, {0xCC, 0x60}));
@@ -332,8 +343,8 @@ void checkGigabyte()
 	assert(controller->write(colorRamp(40)));
 	sent = hid.take();
 	assert(sent.size() == 3);
-	assert(std::equal(sent[0].data.begin(), sent[0].data.begin() + 8, bytes(8, {0xCC, 0x59, 0, 0, 57, 0, 100, 200}).begin()));
-	assert(std::equal(sent[1].data.begin(), sent[1].data.begin() + 8, bytes(8, {0xCC, 0x59, 57, 0, 57, 19, 119, 219}).begin()));
+	assert(sent[0].data.mid(0, 8) == bytes(8, {0xCC, 0x59, 0, 0, 57, 0, 100, 200}));
+	assert(sent[1].data.mid(0, 8) == bytes(8, {0xCC, 0x59, 57, 0, 57, 19, 119, 219}));
 	assert(sent[2].data == bytes(64, {0xCC, 0x59, 114, 0, 6, 38, 138, 238, 39, 139, 239}));
 
 	assert(controller->stop());
@@ -349,12 +360,12 @@ void checkGigabyte()
 	assert(sent.size() == 3 + 16 && sent[1].data == bytes(64, {0xCC, 0x34, 0x23, 0x44, 0x00}));
 	const Report& first = sent[3].data;
 	assert(first[1] == 0x58 && first[5] == 100 && first[6] == 0 && first[7] == 200);
-	const Report& last = sent.back().data;
+	const Report& last = sent.last().data;
 	assert(last[2] == (855 & 0xFF) && last[3] == (855 >> 8) && last[4] == 45);
 
 	// IT5711: four headers, with the calibration of D_LED3 and D_LED4 from a second report.
 	info[11] = 0;
-	const auto it5711 = UsbRgbController::create(deviceId(0x048D, 0x5711, 0xFF89, 0x00CC), hid);
+	const QScopedPointer<UsbRgbController> it5711(UsbRgbController::create(deviceId(0x048D, 0x5711, 0xFF89, 0x00CC), hid));
 	assert(it5711->probe() && it5711->headers().size() == 4 && it5711->headers()[3].name == "D_LED4");
 	hid.take();
 	assert(it5711->start(3, 10) && it5711->write(colorRamp(10)));
@@ -362,10 +373,10 @@ void checkGigabyte()
 	assert(sent.size() == 3 && sent[0].data == bytes(64, {0xCC, 0x34, 0x22, 0x40, 0x00}));
 	assert(sent[1].data == bytes(64, {0xCC, 0x32, 0x08}));
 	assert(sent[2].data[1] == 0x62 && sent[2].data[5] == 200 && sent[2].data[6] == 100 && sent[2].data[7] == 0);
-	assert(it5711->stop() && hid.take().back().data == bytes(64, {0xCC, 0x28, 0xFF, 0x07}));
+	assert(it5711->stop() && hid.take().last().data == bytes(64, {0xCC, 0x28, 0xFF, 0x07}));
 	assert(it5711->start(4, 10) && it5711->write(colorRamp(10)));
 	sent = hid.take();
-	assert(sent.back().data[1] == 0x63 && sent.back().data[5] == 100 && sent.back().data[6] == 0); // GRB fallback
+	assert(sent.last().data[1] == 0x63 && sent.last().data[5] == 100 && sent.last().data[6] == 0); // GRB fallback
 }
 
 void checkAsrock()
@@ -377,7 +388,7 @@ void checkAsrock()
 	const Report zoneSizes{1, 1, 32, 0x1E, 1, 1, 1, 50};
 	FakeHid hid;
 	hid.inputReply = [&zoneSizes](const Report& output) {
-		Report reply(64);
+		Report reply(64, 0);
 		if (output[1] == 0x14 && output[3] == 0x02)
 		{
 			std::copy(zoneSizes.begin(), zoneSizes.end(), reply.begin() + 4);
@@ -403,8 +414,8 @@ void checkAsrock()
 	};
 
 	DeviceId id = deviceId(0x26CE, 0x01A2);
-	id.product = L"ASRock LED Controller";
-	const auto controller = UsbRgbController::create(id, hid);
+	id.product = QStringLiteral("ASRock LED Controller");
+	const QScopedPointer<UsbRgbController> controller(UsbRgbController::create(id, hid));
 	assert(controller->vendor() == "ASRock");
 	assert(controller->probe() && controller->board() == "ASRock LED Controller");
 	assert(controller->headers().size() == 2);
@@ -442,7 +453,7 @@ void checkAsrock()
 	// The audio header follows all other zones. Without RGSWAP the order is GRB.
 	assert(controller->start(3, 5) && controller->write(colorRamp(5)));
 	sent = hid.take();
-	const size_t offset = (1 + 1 + 32 + 1 + 1) * 3;
+	const int offset = (1 + 1 + 32 + 1 + 1) * 3;
 	const Report& chunk = sent[4 + 1].data;
 	assert(chunk[5 + offset - 54] == 100 && chunk[5 + offset - 54 + 1] == 0 && chunk[5 + offset - 54 + 2] == 200);
 
@@ -464,6 +475,6 @@ int main()
 	checkAsus();
 	checkGigabyte();
 	checkAsrock();
-	std::cout << "All USB RGB controller checks passed" << std::endl;
+	QTextStream(stdout) << "All USB RGB controller checks passed\n";
 	return 0;
 }

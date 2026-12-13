@@ -1,6 +1,6 @@
 #include "UsbRgbMsiMysticLight.h"
 
-#include <cstdio>
+#include <algorithm>
 
 namespace
 {
@@ -10,18 +10,18 @@ constexpr uint16_t CommonVendorId = 0x0DB0;
 constexpr uint16_t CommonProductId = 0x0076;
 
 // OpenRGB leaves the controller 13 ms between reports.
-constexpr std::chrono::milliseconds ReportGap{13};
+constexpr int ReportGapMs = 13;
 
 constexpr uint8_t SettingsReportId = 0x52;
-constexpr size_t SettingsSize = 185;
+constexpr int SettingsSize = 185;
 constexpr uint8_t FrameReportId = 0x53;
-constexpr size_t FrameHeaderSize = 5;
+constexpr int FrameHeaderSize = 5;
 constexpr int MaxHeaderLeds[] = {200, 240};
 constexpr const char* HeaderNames[] = {"JRAINBOW1 / JARGB_V2_1", "JRAINBOW2 / JARGB_V2_2"};
-constexpr size_t ZoneOffsets[] = {31, 42};
-constexpr size_t ZoneSize = 11;
-constexpr size_t OnboardZoneMode = 74;
-constexpr size_t OnboardZoneFlags = 82;
+constexpr int ZoneOffsets[] = {31, 42};
+constexpr int ZoneSize = 11;
+constexpr int OnboardZoneMode = 74;
+constexpr int OnboardZoneFlags = 82;
 
 constexpr uint8_t DirectMode = 0x25;
 constexpr uint8_t FullBrightness = 0x29;
@@ -147,7 +147,7 @@ uint16_t boardIdOf(const UsbRgbController::DeviceId& id)
 }
 
 UsbRgbMsiMysticLight::UsbRgbMsiMysticLight(Hid& hid, const DeviceId& id)
-	: UsbRgbController(hid, "MSI", ReportGap)
+	: UsbRgbController(hid, QStringLiteral("MSI"), ReportGapMs)
 	, _boardId(boardIdOf(id))
 {
 }
@@ -158,7 +158,7 @@ bool UsbRgbMsiMysticLight::supports(const DeviceId& id)
 	return (id.usagePage == 0 || id.usagePage == 0x0001) && findBoard(boardIdOf(id)) != nullptr;
 }
 
-uint16_t UsbRgbMsiMysticLight::boardId(uint16_t vendorId, uint16_t productId, std::wstring_view serialNumber)
+uint16_t UsbRgbMsiMysticLight::boardId(uint16_t vendorId, uint16_t productId, const QString& serialNumber)
 {
 	if (vendorId == VendorId)
 	{
@@ -170,22 +170,11 @@ uint16_t UsbRgbMsiMysticLight::boardId(uint16_t vendorId, uint16_t productId, st
 	}
 
 	// MS-7D90 reports 7D9022120204, for example.
+	static const QString HexDigits = QStringLiteral("0123456789ABCDEF");
 	uint16_t id = 0;
-	for (const wchar_t digit : serialNumber.substr(0, 4))
+	for (const QChar digit : serialNumber.left(4))
 	{
-		int value = -1;
-		if (digit >= L'0' && digit <= L'9')
-		{
-			value = digit - L'0';
-		}
-		else if (digit >= L'A' && digit <= L'F')
-		{
-			value = digit - L'A' + 10;
-		}
-		else if (digit >= L'a' && digit <= L'f')
-		{
-			value = digit - L'a' + 10;
-		}
+		const int value = HexDigits.indexOf(digit.toUpper());
 		if (value < 0)
 		{
 			return 0;
@@ -200,17 +189,15 @@ bool UsbRgbMsiMysticLight::readInfo()
 	const Board* const board = findBoard(_boardId);
 	if (board == nullptr)
 	{
-		return fail("Not the Mystic Light controller of a supported board");
+		return fail(QStringLiteral("Not the Mystic Light controller of a supported board"));
 	}
 
-	char name[8];
-	std::snprintf(name, sizeof(name), "MS-%04X", static_cast<unsigned>(_boardId));
-	setBoard(name);
+	setBoard(QStringLiteral("MS-%1").arg(_boardId, 4, 16, QLatin1Char('0')).toUpper());
 	for (int header : {Header1, Header2})
 	{
 		if ((board->headers & header) != 0)
 		{
-			addHeader(header, HeaderNames[header - 1], MaxHeaderLeds[header - 1]);
+			addHeader(header, QLatin1String(HeaderNames[header - 1]), MaxHeaderLeds[header - 1]);
 		}
 	}
 	return true;
@@ -219,18 +206,17 @@ bool UsbRgbMsiMysticLight::readInfo()
 bool UsbRgbMsiMysticLight::enterDirectMode()
 {
 	// Windows may report one byte more than the report holds, as OpenRGB notes.
-	Report settings(SettingsSize + 1);
-	settings[0] = SettingsReportId;
+	Report settings = report(SettingsSize + 1, {SettingsReportId});
 	if (!getFeature(settings, SettingsSize, "the Mystic Light settings"))
 	{
 		return false;
 	}
 	settings.resize(SettingsSize);
-	settings.back() = 0; // Keep transient updates, and the later restore, out of flash.
+	settings.last() = 0; // Keep transient updates, and the later restore, out of flash.
 	_savedSettings = settings;
 
 	const int index = header().number - 1;
-	const size_t zone = ZoneOffsets[index];
+	const int zone = ZoneOffsets[index];
 	std::fill_n(settings.begin() + zone, ZoneSize, 0);
 	settings[zone] = DirectMode;
 	settings[zone + 4] = FullBrightness; // Brightness is scaled in software.
@@ -246,18 +232,13 @@ bool UsbRgbMsiMysticLight::enterDirectMode()
 
 UsbRgbController::Report UsbRgbMsiMysticLight::blackFrame() const
 {
-	Report frame(FrameHeaderSize + MaxHeaderLeds[1] * 3);
-	frame[0] = FrameReportId;
-	frame[1] = DirectMode;
-	frame[2] = 0x04;
-	frame[3] = static_cast<uint8_t>(header().number - 1);
-	return frame;
+	return report(FrameHeaderSize + MaxHeaderLeds[1] * 3, {FrameReportId, DirectMode, 0x04, static_cast<uint8_t>(header().number - 1)});
 }
 
-bool UsbRgbMsiMysticLight::sendColors(const std::vector<ColorRgb>& colors)
+bool UsbRgbMsiMysticLight::sendColors(const QVector<ColorRgb>& colors)
 {
 	Report frame = blackFrame();
-	putColors(frame.data() + FrameHeaderSize, colors.data(), colors.size(), Rgb);
+	putColors(frame, FrameHeaderSize, colors, 0, static_cast<int>(colors.size()), Rgb);
 	return sendFeature(frame, "a Mystic Light frame");
 }
 

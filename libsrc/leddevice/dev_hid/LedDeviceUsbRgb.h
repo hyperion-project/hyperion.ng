@@ -4,7 +4,7 @@
 #include "ProviderHID.h"
 #include "UsbRgbController.h"
 
-#include <memory>
+#include <QScopedPointer>
 
 ///
 /// Drives one addressable header of a motherboard through its USB HID lighting controller in
@@ -50,9 +50,9 @@ private:
 	int _brightness = 100;
 	int _currentLimitMa = 0;
 	/// Last frame to show, sent again after a reopen as the picture may not change.
-	std::vector<ColorRgb> _lastFrame;
-	std::unique_ptr<UsbRgbController::Hid> _hid;
-	std::unique_ptr<UsbRgbController> _controller;
+	QVector<ColorRgb> _lastFrame;
+	QScopedPointer<UsbRgbController::Hid> _hid;
+	QScopedPointer<UsbRgbController> _controller;
 };
 
 #endif // LEDEVICEUSBRGB_H

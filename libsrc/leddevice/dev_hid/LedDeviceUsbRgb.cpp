@@ -13,23 +13,36 @@ namespace
 constexpr int DefaultBrightness = 80;
 constexpr int DefaultCurrentLimitMa = 2500;
 // Shorter than the 7 s the web UI waits for the reply.
-constexpr std::chrono::milliseconds IdentifyTime{5000};
+constexpr int IdentifyTimeMs = 5000;
 
 /// Report I/O through hidapi.
 class HidApiDevice : public UsbRgbController::Hid
 {
 public:
+	using Report = UsbRgbController::Report;
+
 	explicit HidApiDevice(hid_device* device) : _device(device) {}
 
-	int sendFeatureReport(const uint8_t* data, size_t length) override { return hid_send_feature_report(_device, data, length); }
-	int getFeatureReport(uint8_t* data, size_t length) override { return hid_get_feature_report(_device, data, length); }
-	int write(const uint8_t* data, size_t length) override { return hid_write(_device, data, length); }
-	int read(uint8_t* data, size_t length, int timeoutMs) override { return hid_read_timeout(_device, data, length, timeoutMs); }
-
-	std::string error() override
+	int sendFeatureReport(const Report& report) override
+	{
+		return hid_send_feature_report(_device, report.constData(), static_cast<size_t>(report.size()));
+	}
+	int getFeatureReport(Report& report) override
+	{
+		return hid_get_feature_report(_device, report.data(), static_cast<size_t>(report.size()));
+	}
+	int write(const Report& report) override
+	{
+		return hid_write(_device, report.constData(), static_cast<size_t>(report.size()));
+	}
+	int read(Report& report, int timeoutMs) override
+	{
+		return hid_read_timeout(_device, report.data(), static_cast<size_t>(report.size()), timeoutMs);
+	}
+	QString error() override
 	{
 		const wchar_t* const error = hid_error(_device);
-		return error != nullptr ? QString::fromWCharArray(error).toStdString() : std::string("unknown error");
+		return error != nullptr ? QString::fromWCharArray(error) : QStringLiteral("unknown error");
 	}
 
 private:
@@ -43,9 +56,8 @@ UsbRgbController::DeviceId deviceIdOf(const hid_device_info& info)
 	id.productId = info.product_id;
 	id.usagePage = info.usage_page;
 	id.usage = info.usage;
-	id.interfaceNumber = info.interface_number;
-	id.serialNumber = info.serial_number != nullptr ? info.serial_number : L"";
-	id.product = info.product_string != nullptr ? info.product_string : L"";
+	id.serialNumber = info.serial_number != nullptr ? QString::fromWCharArray(info.serial_number) : QString();
+	id.product = info.product_string != nullptr ? QString::fromWCharArray(info.product_string) : QString();
 	return id;
 }
 
@@ -56,12 +68,12 @@ QJsonObject describe(const UsbRgbController& controller)
 	{
 		headers.append(QJsonObject{
 			{"number", header.number},
-			{"name", QString::fromStdString(header.name)},
+			{"name", header.name},
 			{"maxLeds", header.maxLeds}});
 	}
 	return {
-		{"vendor", QString::fromStdString(controller.vendor())},
-		{"board", QString::fromStdString(controller.board())},
+		{"vendor", controller.vendor()},
+		{"board", controller.board()},
 		{"headers", headers}};
 }
 
@@ -118,14 +130,14 @@ QJsonObject LedDeviceUsbRgb::discover(const QJsonObject& /*params*/)
 				continue;
 			}
 			HidApiDevice hid(device);
-			const std::unique_ptr<UsbRgbController> candidate = UsbRgbController::create(id, hid);
+			const QScopedPointer<UsbRgbController> candidate(UsbRgbController::create(id, hid));
 			if (candidate->probe())
 			{
 				controller = describe(*candidate);
 			}
 			else
 			{
-				Debug(_log, "%s: %s", QSTRING_CSTR(path), candidate->lastError().c_str());
+				Debug(_log, "%s: %s", QSTRING_CSTR(path), QSTRING_CSTR(candidate->lastError()));
 			}
 			hid_close(device);
 		}
@@ -201,27 +213,27 @@ int LedDeviceUsbRgb::open()
 	}
 
 	const hid_device_info* const info = hid_get_device_info(_deviceHandle);
-	_hid = std::make_unique<HidApiDevice>(_deviceHandle);
-	_controller = info != nullptr ? UsbRgbController::create(deviceIdOf(*info), *_hid) : nullptr;
-	if (_controller == nullptr)
+	_hid.reset(new HidApiDevice(_deviceHandle));
+	_controller.reset(info != nullptr ? UsbRgbController::create(deviceIdOf(*info), *_hid) : nullptr);
+	if (_controller.isNull())
 	{
 		return fail(QStringLiteral("%1 is not a supported USB RGB controller").arg(_devicePath), false);
 	}
 	if (!_controller->probe())
 	{
-		return fail(QString::fromStdString(_controller->lastError()));
+		return fail(_controller->lastError());
 	}
 
 	const UsbRgbController::Header* const header = _controller->findHeader(_header);
-	const QString board = QString::fromStdString(_controller->vendor() + " " + _controller->board());
+	const QString board = QStringLiteral("%1 %2").arg(_controller->vendor(), _controller->board());
 	if (header == nullptr)
 	{
-		return fail(QStringLiteral("%1 has no addressable header %2").arg(board).arg(_header), false);
+		return fail(QStringLiteral("%1 has no addressable header %2").arg(board, QString::number(_header)), false);
 	}
 	if (getLedCount() > header->maxLeds)
 	{
 		return fail(QStringLiteral("%1 of %2 takes up to %3 LEDs, not %4")
-			.arg(QString::fromStdString(header->name), board).arg(header->maxLeds).arg(getLedCount()), false);
+			.arg(header->name, board, QString::number(header->maxLeds), QString::number(getLedCount())), false);
 	}
 
 	const QMutexLocker locker(&openControllersMutex);
@@ -231,7 +243,7 @@ int LedDeviceUsbRgb::open()
 
 int LedDeviceUsbRgb::close()
 {
-	if (_controller != nullptr)
+	if (!_controller.isNull())
 	{
 		const QMutexLocker locker(&openControllersMutex);
 		openControllers.remove(_devicePath);
@@ -243,7 +255,7 @@ int LedDeviceUsbRgb::close()
 
 bool LedDeviceUsbRgb::powerOn()
 {
-	if (_controller == nullptr)
+	if (_controller.isNull())
 	{
 		return false;
 	}
@@ -251,24 +263,24 @@ bool LedDeviceUsbRgb::powerOn()
 	{
 		return true;
 	}
-	if (!_controller->start(_header, getLedCount()) || (!_lastFrame.empty() && !_controller->write(_lastFrame)))
+	if (!_controller->start(_header, getLedCount()) || (!_lastFrame.isEmpty() && !_controller->write(_lastFrame)))
 	{
-		fail(QString::fromStdString(_controller->lastError()));
+		fail(_controller->lastError());
 		return false;
 	}
 
 	const QString currentLimit = _currentLimitMa == 0 ? QStringLiteral("disabled") : QStringLiteral("%1 mA").arg(_currentLimitMa);
 	Info(_log, "%s %s on %s: %s in per-LED mode, %d LEDs, brightness %d%%, current limit %s",
-		_controller->vendor().c_str(), _controller->board().c_str(), QSTRING_CSTR(_devicePath),
-		_controller->findHeader(_header)->name.c_str(), getLedCount(), _brightness, QSTRING_CSTR(currentLimit));
+		QSTRING_CSTR(_controller->vendor()), QSTRING_CSTR(_controller->board()), QSTRING_CSTR(_devicePath),
+		QSTRING_CSTR(_controller->findHeader(_header)->name), getLedCount(), _brightness, QSTRING_CSTR(currentLimit));
 	return true;
 }
 
 bool LedDeviceUsbRgb::restoreState()
 {
-	if (_controller != nullptr && !_controller->stop())
+	if (!_controller.isNull() && !_controller->stop())
 	{
-		Warning(_log, "Failed to restore the controller state: %s", _controller->lastError().c_str());
+		Warning(_log, "Failed to restore the controller state: %s", QSTRING_CSTR(_controller->lastError()));
 	}
 	return true;
 }
@@ -286,15 +298,15 @@ void LedDeviceUsbRgb::identify(const QJsonObject& params)
 	}
 
 	const int ledCount = _controller->findHeader(_header)->maxLeds;
-	std::vector<ColorRgb> ruler = UsbRgbController::ruler(ledCount);
+	QVector<ColorRgb> ruler = UsbRgbController::ruler(ledCount);
 	UsbRgbController::scale(ruler, _brightness, _currentLimitMa);
 	if (!_controller->start(_header, ledCount) || !_controller->write(ruler))
 	{
-		Warning(_log, "Identify failed: %s", _controller->lastError().c_str());
+		Warning(_log, "Identify failed: %s", QSTRING_CSTR(_controller->lastError()));
 	}
 	else
 	{
-		wait(IdentifyTime);
+		wait(IdentifyTimeMs);
 	}
 	restoreState();
 	close();
@@ -302,13 +314,13 @@ void LedDeviceUsbRgb::identify(const QJsonObject& params)
 
 int LedDeviceUsbRgb::write(const QVector<ColorRgb>& ledValues)
 {
-	if (_controller == nullptr)
+	if (_controller.isNull())
 	{
 		return -1;
 	}
 
-	_lastFrame.assign(ledValues.begin(), ledValues.end());
-	_lastFrame.resize(static_cast<size_t>(getLedCount()), ColorRgb{0, 0, 0});
+	_lastFrame = ledValues;
+	_lastFrame.resize(getLedCount());
 	UsbRgbController::scale(_lastFrame, _brightness, _currentLimitMa);
 	if (_controller->write(_lastFrame))
 	{
@@ -317,7 +329,7 @@ int LedDeviceUsbRgb::write(const QVector<ColorRgb>& ledValues)
 
 	// A USB reset or resume replaces the device. Reopen it whenever output is enabled,
 	// including after a failed blackout while Hyperion has switched the idle device off.
-	const QString error = QString::fromStdString(_controller->lastError());
+	const QString error = _controller->lastError();
 	const bool wasEnabled = _isEnabled;
 	setInError(error);
 	close();
