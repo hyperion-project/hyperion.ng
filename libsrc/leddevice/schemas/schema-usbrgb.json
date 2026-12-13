@@ -10,12 +10,10 @@
 		},
 		"header": {
 			"type": "integer",
-			"title": "edt_dev_spec_msimysticlight_header_title",
-			"enum": [1, 2],
+			"title": "edt_dev_spec_usbrgb_header_title",
+			"minimum": 1,
+			"maximum": 8,
 			"default": 1,
-			"options": {
-				"enum_titles": ["edt_dev_spec_msimysticlight_header1", "edt_dev_spec_msimysticlight_header2"]
-			},
 			"propertyOrder": 2
 		},
 		"brightness": {
@@ -29,11 +27,22 @@
 		},
 		"currentLimitMa": {
 			"type": "integer",
-			"title": "edt_dev_spec_msimysticlight_currentlimit_title",
+			"title": "edt_dev_spec_usbrgb_currentlimit_title",
 			"minimum": 0,
 			"default": 2500,
 			"append": "edt_append_mA",
 			"propertyOrder": 4
+		},
+		"restoreOriginalState": {
+			"type": "boolean",
+			"format": "checkbox",
+			"title": "edt_dev_spec_restoreOriginalState_title",
+			"default": true,
+			"required": true,
+			"options": {
+				"infoText": "edt_dev_spec_restoreOriginalState_title_info"
+			},
+			"propertyOrder": 5
 		}
 	},
 	"additionalProperties": true
