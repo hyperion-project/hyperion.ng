@@ -94,7 +94,7 @@ if(ENABLE_DEV_USB_HID OR ENABLE_DEV_FTDI)
 
 	if(TARGET usb-1.0)
 		# static libusb version detection
-		if(NOT DEFINED LibUSB_VERSION)
+		if(NOT LibUSB_VERSION)
 			get_build_interface_include_directory(TARGET usb-1.0 OUTPUT LIBUSB_INCLUDE_DIR)
 			if(LIBUSB_INCLUDE_DIR AND EXISTS "${LIBUSB_INCLUDE_DIR}/version.h")
 				file(READ "${LIBUSB_INCLUDE_DIR}/version.h" VERSIONHEADERDATA)
@@ -363,7 +363,10 @@ if(ENABLE_MDNS)
 			target_link_libraries(qmdns INTERFACE qmdnsengine)
 		endif()
 
-		get_target_property(qmdnsengine_VERSION qmdnsengine VERSION)
+        if(NOT qmdnsengine_VERSION)
+            get_target_property(qmdnsengine_VERSION qmdnsengine VERSION)
+        endif()
+
 		if(qmdnsengine_VERSION)
 			define_property(TARGET PROPERTY QMDNSENGINE_VERSION_PROPERTY
 				BRIEF_DOCS "Custom QMdnsEngine version target property."
@@ -897,8 +900,6 @@ if(ENABLE_DEV_NETWORK)
 		endforeach()
 
 		if(MbedTLS_VERSION)
-			message(STATUS "MbedTLS version used: ${MbedTLS_VERSION}")
-
 			# Define and set custom INTERFACE_MBEDTLS_VERSION_PROPERTY and INTERFACE_MBEDTLS_MAJOR_VERSION_PROPERTY target property
 			string(REGEX MATCH "[0-9]+|-([A-Za-z0-9_.]+)" MBEDTLS_MAJOR_VERSION ${MbedTLS_VERSION})
 			define_property(TARGET PROPERTY INTERFACE_MBEDTLS_VERSION_PROPERTY INHERITED

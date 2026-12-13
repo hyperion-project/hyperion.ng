@@ -31,6 +31,22 @@ find_library(TurboJPEG_LIBRARY
 		lib
 )
 
+find_path(TurboJPEG_CONFIG_INCLUDE_DIR
+	NAMES
+		jconfig.h
+	HINTS
+		${TurboJPEG_INCLUDE_DIR}
+)
+
+if(TurboJPEG_CONFIG_INCLUDE_DIR)
+	file(STRINGS "${TurboJPEG_CONFIG_INCLUDE_DIR}/jconfig.h" _turbojpeg_version_line
+		REGEX "^#define[ \t]+LIBJPEG_TURBO_VERSION[ \t]"
+	)
+	if(_turbojpeg_version_line MATCHES "LIBJPEG_TURBO_VERSION[ \t]+([0-9.]+)")
+		set(TurboJPEG_VERSION "${CMAKE_MATCH_1}")
+	endif()
+endif()
+
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(TurboJPEG
 	FOUND_VAR
@@ -38,6 +54,8 @@ find_package_handle_standard_args(TurboJPEG
 	REQUIRED_VARS
 		TurboJPEG_LIBRARY
 		TurboJPEG_INCLUDE_DIR
+	VERSION_VAR
+		TurboJPEG_VERSION
 )
 
 if(TurboJPEG_FOUND)
@@ -47,12 +65,6 @@ if(TurboJPEG_FOUND)
 			INTERFACE_INCLUDE_DIRECTORIES "${TurboJPEG_INCLUDE_DIR}"
 			IMPORTED_LOCATION "${TurboJPEG_LIBRARY}"
 		)
-	endif()
-
-	# libjpeg-turbo version detection from: https://github.com/chengfzy/CPlusPlusStudy/blob/master/cmake/FindTurboJpeg.cmake
-	if(EXISTS "${TurboJPEG_INCLUDE_DIR}/jconfig.h")
-		file(STRINGS "${TurboJPEG_INCLUDE_DIR}/jconfig.h" TurboJpegVersion REGEX "LIBJPEG_TURBO_VERSION ")
-		string(REGEX REPLACE ".*VERSION *\(.*\).*" "\\1" TurboJPEG_VERSION "${TurboJpegVersion}")
 	endif()
 
 	if(TurboJPEG_VERSION)

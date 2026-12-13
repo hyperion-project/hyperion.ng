@@ -35,7 +35,7 @@ runs:
           echo "codename=${{ inputs.codename }}"
           echo "platform=${{ inputs.platform }}"
           echo "PACKAGES_DIR=${{ github.workspace }}/${{ inputs.packages_dir }}"
-          if [[ "${{ inputs.platform }}" == linux/arm64* ]] || { [[ "${{ inputs.platform }}" == linux/arm/v* ]] && setarch linux32 true 2>/dev/null; }; then
+          if [[ "${{ inputs.platform }}" == linux/arm64* ]] || [[ "${{ inputs.platform }}" == linux/arm/v* ]]; then
             echo "ENTRYPOINT=/usr/bin/env"
           fi
         } > "$RUNNER_TEMP/test-package.env"

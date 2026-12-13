@@ -24,14 +24,14 @@ endif()
 
 PrintMessage("Target platform" ${PLATFORM})
 
-find_package(OpenSSL QUIET) # CHECK
+find_package(OpenSSL QUIET)
 if(OPENSSL_FOUND AND OPENSSL_VERSION)
 	PrintMessage("OpenSSL version" ${OPENSSL_VERSION})
 else()
 	PrintMessage("OpenSSL version" "OpenSSL NOT found (https webserver will not work)")
 endif()
 
-if(ENABLE_EFFECTENGINE AND TARGET python) # CHECK
+if(ENABLE_EFFECTENGINE AND TARGET python)
 	get_target_property(PYTHON_VERSION python PYTHON_VERSION_PROPERTY)
 	if(PYTHON_VERSION)
 		PrintMessage("Python version" ${PYTHON_VERSION})
@@ -60,7 +60,7 @@ if((ENABLE_FLATBUF_SERVER OR ENABLE_FLATBUF_CONNECT) AND TARGET FlatBuffers)
 endif()
 
 if(ENABLE_DEV_NETWORK AND TARGET MbedTLS)
-	get_target_property(MBEDTLS_VERSION MbedTLS MBEDTLS_VERSION_PROPERTY)
+	get_target_property(MBEDTLS_VERSION MbedTLS INTERFACE_MBEDTLS_VERSION_PROPERTY)
 	if(MBEDTLS_VERSION)
 		PrintMessage("mbedTLS version" ${MBEDTLS_VERSION})
 	endif()
@@ -92,7 +92,7 @@ if((ENABLE_V4L2 OR ENABLE_MF) AND TARGET turbojpeg)
 	endif()
 endif()
 
-if(DEFINED QTDIR) # CHECK
+if(DEFINED QTDIR)
 	set(QTDIR_PATH "(QTDIR used: ${QTDIR})")
 endif()
 PrintMessage("Qt version" "${QT_VERSION} ${QTDIR_PATH}")
