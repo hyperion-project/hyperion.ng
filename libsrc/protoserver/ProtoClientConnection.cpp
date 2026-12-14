@@ -23,7 +23,7 @@ ProtoClientConnection::ProtoClientConnection(QTcpSocket* socket, int timeout, QO
 {
 	TRACK_SCOPE();
 	// timer setup
-	_timeoutTimer.reset(new QTimer());	
+	_timeoutTimer.reset(new QTimer());
 	_timeoutTimer->setSingleShot(true);
 	_timeoutTimer->setInterval(_timeout);
 	connect(_timeoutTimer.get(), &QTimer::timeout, this, &ProtoClientConnection::forceClose);
@@ -254,7 +254,7 @@ void ProtoClientConnection::handleNotImplemented()
 	sendErrorReply("Command not implemented");
 }
 
-void ProtoClientConnection::sendMessage(const google::protobuf::Message &message)
+void ProtoClientConnection::sendMessage(const google::protobuf::MessageLite &message)
 {
 	if (_socket == nullptr || !_socket->isOpen())
 	{

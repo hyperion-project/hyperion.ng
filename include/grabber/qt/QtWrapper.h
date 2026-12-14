@@ -3,7 +3,7 @@
 #include <QJsonObject>
 #include <QStringLiteral>
 
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 #include <grabber/qt/QtGrabber.h>
 
 ///

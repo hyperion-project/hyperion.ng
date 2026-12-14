@@ -18,7 +18,7 @@
 // utils includes
 #include <utils/PixelFormat.h>
 #include <utils/Components.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 
 // decoder thread includes
 #include <grabber/video/EncoderThread.h>

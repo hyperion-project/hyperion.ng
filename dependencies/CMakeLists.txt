@@ -678,9 +678,9 @@ if(ENABLE_PROTOBUF_SERVER)
 		if(CMAKE_CROSSCOMPILING)
 			if(IMPORT_PROTOC)
 				# Import the Protobuf Compiler from a native build ...
-				include(${IMPORT_FLATC})
+				include(${IMPORT_PROTOC})
 			else()
-				# ... or build protoc nativly
+				# ... or build protoc natively
 				include(ExternalProject)
 				ExternalProject_Add(protoc-host
 					PREFIX				${CMAKE_BINARY_DIR}/dependencies/external/protoc-host
@@ -715,14 +715,14 @@ if(ENABLE_PROTOBUF_SERVER)
 		endif()
 	endif()
 
-	if(TARGET protobuf::libprotobuf)
+	if(TARGET protobuf::libprotobuf-lite)
 		if(NOT TARGET ProtoBuf)
 			add_library(ProtoBuf INTERFACE IMPORTED GLOBAL)
-			target_link_libraries(ProtoBuf INTERFACE protobuf::libprotobuf)
+			target_link_libraries(ProtoBuf INTERFACE protobuf::libprotobuf-lite)
 		endif()
 
 		# protobuf version detection from: https://github.com/opencv/opencv/blob/4.x/cmake/OpenCVFindProtobuf.cmake
-		get_build_interface_include_directory(TARGET protobuf::libprotobuf OUTPUT PROTOBUF_INCLUDE_DIR)
+		get_build_interface_include_directory(TARGET protobuf::libprotobuf-lite OUTPUT PROTOBUF_INCLUDE_DIR)
 		if(PROTOBUF_INCLUDE_DIR AND EXISTS "${PROTOBUF_INCLUDE_DIR}/google/protobuf/stubs/common.h")
 			file(STRINGS "${PROTOBUF_INCLUDE_DIR}/google/protobuf/stubs/common.h" ver REGEX "#define GOOGLE_PROTOBUF_VERSION [0-9]+")
 			string(REGEX MATCHALL "[0-9]+" ver ${ver})

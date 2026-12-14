@@ -1,6 +1,6 @@
 add_library(grabber-base
-	${CMAKE_SOURCE_DIR}/include/hyperion/Grabber.h
-	${CMAKE_SOURCE_DIR}/include/hyperion/GrabberWrapper.h
+	${CMAKE_SOURCE_DIR}/include/grabber/base/Grabber.h
+	${CMAKE_SOURCE_DIR}/include/grabber/base/GrabberWrapper.h
 	${CMAKE_SOURCE_DIR}/libsrc/grabber/base/Grabber.cpp
 	${CMAKE_SOURCE_DIR}/libsrc/grabber/base/GrabberWrapper.cpp
 )

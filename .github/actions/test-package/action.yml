@@ -20,7 +20,7 @@ inputs:
     required: false
   timeout:
     description: Maximum time in seconds to wait for the web UI to respond
-    default: '900'
+    default: '420'
     required: false
 
 runs:
@@ -35,9 +35,6 @@ runs:
           echo "codename=${{ inputs.codename }}"
           echo "platform=${{ inputs.platform }}"
           echo "PACKAGES_DIR=${{ github.workspace }}/${{ inputs.packages_dir }}"
-          if [[ "${{ inputs.platform }}" == linux/arm64* ]] || [[ "${{ inputs.platform }}" == linux/arm/v* ]]; then
-            echo "ENTRYPOINT=/usr/bin/env"
-          fi
         } > "$RUNNER_TEMP/test-package.env"
 
     - name: 🧪 Start container
@@ -62,7 +59,6 @@ runs:
           fi
           if [ "$i" -eq $((timeout/5)) ]; then
             echo "::error::Web UI not reachable after ${timeout}s"
-            docker exec hyperion ps -eo pid,etime,pcpu,args || true
             exit 1
           fi
           sleep 5

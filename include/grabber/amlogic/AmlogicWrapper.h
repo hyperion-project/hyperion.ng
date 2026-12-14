@@ -1,6 +1,6 @@
 #pragma once
 
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 #include <grabber/amlogic/AmlogicGrabber.h>
 
 ///
@@ -19,7 +19,7 @@ public:
 	/// Constructs the Amlogic frame grabber
 	///
 	/// @param[in] updateRate_Hz     The image grab rate [Hz]
-	/// @param[in] deviceIdx Framebuffer device index	
+	/// @param[in] deviceIdx Framebuffer device index
 	/// @param[in] pixelDecimation   Decimation factor for image [pixels]
 	///
 	explicit AmlogicWrapper(int updateRate_Hz=GrabberWrapper::DEFAULT_RATE_HZ,

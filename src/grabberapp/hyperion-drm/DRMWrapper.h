@@ -5,7 +5,7 @@
 
 // Hyperion-Qt includes
 #include <grabber/drm/DRMFrameGrabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 class DRMWrapper : public QObject
 {

@@ -2,7 +2,7 @@ services:
   hyperion:
     image: "ghcr.io/hyperion-project/${distribution}:${codename}"
     platform: "${platform}"
-    entrypoint: ${ENTRYPOINT:-/usr/bin/qemu-static}
+    entrypoint: ["/usr/bin/env"]
     container_name: hyperion
     pull_policy: always
     command: |

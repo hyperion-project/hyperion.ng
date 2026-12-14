@@ -1,7 +1,7 @@
 #pragma once
 
 #include <grabber/dda/DDAGrabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 class DDAWrapper : public GrabberWrapper
 {

@@ -4,7 +4,7 @@
 
 // Hyperion-utils includes
 #include <utils/ColorRgb.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 
 class QScreen;
 
