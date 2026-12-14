@@ -154,8 +154,10 @@ UsbRgbMsiMysticLight::UsbRgbMsiMysticLight(Hid& hid, const DeviceId& id)
 
 bool UsbRgbMsiMysticLight::supports(const DeviceId& id)
 {
-	// The controller is a Generic Desktop collection. The Linux libusb backend reports no usage page.
-	return (id.usagePage == 0 || id.usagePage == 0x0001) && findBoard(boardIdOf(id)) != nullptr;
+	// The controller is a Generic Desktop collection. The Linux libusb backend reports no usage page,
+	// and no serial number without access to the device: the discovery then names the access problem.
+	const bool unknownBoard = id.vendorId == CommonVendorId && id.productId == CommonProductId && id.serialNumber.isEmpty();
+	return (id.usagePage == 0 || id.usagePage == 0x0001) && (unknownBoard || findBoard(boardIdOf(id)) != nullptr);
 }
 
 uint16_t UsbRgbMsiMysticLight::boardId(uint16_t vendorId, uint16_t productId, const QString& serialNumber)

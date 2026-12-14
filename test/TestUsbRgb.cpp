@@ -185,6 +185,9 @@ void checkMsi()
 	assert(UsbRgbController::isSupported(deviceId(0x0DB0, 0x0076, 0x0000, 0x0000, QStringLiteral("7D9022120204"))));
 	assert(!UsbRgbController::isSupported(deviceId(0x1462, 0x7D90, 0xFF00, 0x0001)));
 	assert(!UsbRgbController::isSupported(deviceId(0x1462, 0x7B93))); // Zone-based only
+	// The libusb backend reads no serial number without access: the discovery names that problem.
+	assert(UsbRgbController::isSupported(deviceId(0x0DB0, 0x0076)));
+	assert(!UsbRgbController::isSupported(deviceId(0x0DB0, 0x0076, 0x0000, 0x0000, QStringLiteral("1234A1B2C3D4"))));
 
 	Report settings(185, 0xff);
 	settings[0] = 0x52;
@@ -195,6 +198,12 @@ void checkMsi()
 		const QScopedPointer<UsbRgbController> controller(UsbRgbController::create(deviceId(0x1462, 0x7C67, 0x0001), hid));
 		assert(controller->probe() && controller->headers().size() == 1);
 		assert(controller->findHeader(2) == nullptr);
+	}
+	{
+		const QScopedPointer<UsbRgbController> unknown(UsbRgbController::create(deviceId(0x0DB0, 0x0076), hid));
+		assert(unknown->vendor() == QLatin1String("MSI") && !unknown->probe());
+		assert(unknown->lastError() == QLatin1String("Not the Mystic Light controller of a supported board"));
+		assert(hid.take().isEmpty());
 	}
 
 	const QScopedPointer<UsbRgbController> controller(UsbRgbController::create(deviceId(0x0DB0, 0x0076, 0x0001, 0, QStringLiteral("7D9022120204")), hid));
