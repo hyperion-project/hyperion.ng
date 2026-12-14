@@ -99,7 +99,7 @@ const UsbRgbController::Header* UsbRgbController::findHeader(int number) const
 	return nullptr;
 }
 
-bool UsbRgbController::start(int header, int ledCount)
+bool UsbRgbController::start(int header, int ledCount, bool restoreLater)
 {
 	if (_started)
 	{
@@ -118,6 +118,7 @@ bool UsbRgbController::start(int header, int ledCount)
 	}
 	_header = *found;
 	_ledCount = ledCount;
+	_restoreLater = restoreLater;
 	_started = enterDirectMode();
 	return _started;
 }

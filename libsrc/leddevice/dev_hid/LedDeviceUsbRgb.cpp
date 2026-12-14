@@ -319,7 +319,7 @@ bool LedDeviceUsbRgb::powerOn()
 	{
 		return true;
 	}
-	if (!_controller->start(_header, getLedCount()) || (!_lastFrame.isEmpty() && !_controller->write(_lastFrame)))
+	if (!_controller->start(_header, getLedCount(), _isRestoreOrigState) || (!_lastFrame.isEmpty() && !_controller->write(_lastFrame)))
 	{
 		fail(_controller->lastError());
 		return false;

@@ -375,6 +375,17 @@ void checkGigabyte()
 	const Report& last = sent.last().data;
 	assert(last[2] == (855 & 0xFF) && last[3] == (855 >> 8) && last[4] == 45);
 
+	// Without a later restore the effect of the header ends: static black in register 0x26 of D_LED2.
+	assert(controller->stop());
+	hid.take();
+	assert(controller->start(2, 40, false));
+	sent = hid.take();
+	assert(sent.size() == 5 && sent[0].data == bytes(64, {0xCC, 0x48, 0x00}));
+	assert(sent[1].data == bytes(64, {0xCC, 0x26, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF}));
+	assert(sent[2].data == bytes(64, {0xCC, 0x28, 0xFF, 0x00}));
+	assert(sent[3].data == bytes(64, {0xCC, 0x34, 0x12, 0x44, 0x00}));
+	assert(sent[4].data == bytes(64, {0xCC, 0x32, 0x02}));
+
 	// IT5711: four headers, with the calibration of D_LED3 and D_LED4 from a second report.
 	info[11] = 0;
 	const QScopedPointer<UsbRgbController> it5711(UsbRgbController::create(deviceId(0x048D, 0x5711, 0xFF89, 0x00CC), hid));
@@ -389,6 +400,13 @@ void checkGigabyte()
 	assert(it5711->start(4, 10) && it5711->write(colorRamp(10)));
 	sent = hid.take();
 	assert(sent.last().data[1] == 0x63 && sent.last().data[5] == 100 && sent.last().data[6] == 0); // GRB fallback
+	// D_LED4 has its effect in register 0x90, as LED 8.
+	assert(it5711->stop());
+	hid.take();
+	assert(it5711->start(4, 10, false));
+	sent = hid.take();
+	assert(sent.size() == 4 && sent[0].data == bytes(64, {0xCC, 0x90, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xFF}));
+	assert(sent[1].data == bytes(64, {0xCC, 0x28, 0xFF, 0x07}));
 }
 
 void checkAsrock()

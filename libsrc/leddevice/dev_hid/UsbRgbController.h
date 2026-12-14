@@ -76,8 +76,9 @@ public:
 	const Header* findHeader(int number) const;
 
 	/// Saves the controller state and switches the header to per-LED mode for the given number
-	/// of LEDs. Does nothing if the controller is started already.
-	bool start(int header, int ledCount);
+	/// of LEDs. Does nothing if the controller is started already. If stop() is not going to
+	/// restore the header, a controller may also end an effect of its own on it.
+	bool start(int header, int ledCount, bool restoreLater = true);
 	bool isStarted() const { return _started; }
 
 	/// Sends one frame. Missing colors are sent black, surplus ones are dropped.
@@ -125,6 +126,8 @@ protected:
 	/// Header selected by start().
 	const Header& header() const { return _header; }
 	int ledCount() const { return _ledCount; }
+	/// Whether stop() is going to restore the header, as given to start().
+	bool restoreLater() const { return _restoreLater; }
 
 	void setBoard(const QString& board) { _board = board; }
 	void addHeader(int number, const QString& name, int maxLeds);
@@ -187,6 +190,7 @@ private:
 	QVector<Header> _headers;
 	Header _header{};
 	int _ledCount = 0;
+	bool _restoreLater = true;
 	bool _started = false;
 	QString _lastError;
 	int _reportGapMs;

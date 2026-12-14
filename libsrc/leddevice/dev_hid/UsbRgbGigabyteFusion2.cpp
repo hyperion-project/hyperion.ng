@@ -21,6 +21,9 @@ constexpr uint8_t ReadInfo = 0x60;
 constexpr uint8_t ReadCalibration = 0x61;
 
 constexpr uint8_t LampArraySupported = 0x02;
+constexpr uint8_t StaticEffect = 0x01;
+// The effect of D_LED1 is LED 5 of the effect registers, the next headers follow (OpenRGB's HDR_D_LED1).
+constexpr int FirstHeaderEffectLed = 5;
 constexpr int LedsPerPacket = 19;
 constexpr int ColorOffset = 5;
 // The controller needs time to switch the built-in effects, as OpenRGB notes.
@@ -147,8 +150,10 @@ bool UsbRgbGigabyteFusion2::enterDirectMode()
 	const int shift = index % 2 == 0 ? 0 : 4;
 	codes[index / 2] = static_cast<uint8_t>((codes[index / 2] & ~(0x0F << shift)) | ledCountCode(ledCount()) << shift);
 
-	// Windows' dynamic lighting would take the controller over again.
+	// Windows' dynamic lighting would take the controller over again. Without a later restore, a
+	// running effect of the header is ended too; with one it stays, as the controller cannot report it.
 	if (((_supportFlags & LampArraySupported) != 0 && !command({EnableLampArray, 0}, "the RGB Fusion lamp array switch")) ||
+		(!restoreLater() && !endHeaderEffect(index)) ||
 		!sendLedCounts(codes) ||
 		!command({DisableBuiltinEffects, Headers[index].effectBit}, "the RGB Fusion effect switch"))
 	{
@@ -156,6 +161,22 @@ bool UsbRgbGigabyteFusion2::enterDirectMode()
 	}
 	delayNextReport(EffectSwitchTimeMs);
 	return true;
+}
+
+bool UsbRgbGigabyteFusion2::endHeaderEffect(int index)
+{
+	// Static black, in the effect register of the LED: 0x20 + LED, from LED 8 on 0x90 + LED - 8.
+	const int led = FirstHeaderEffectLed + index;
+	const uint32_t zone = 1U << led;
+	const auto effectRegister = static_cast<uint8_t>(led < 8 ? 0x20 + led : 0x90 + led - 8);
+	return command({effectRegister, static_cast<uint8_t>(zone), static_cast<uint8_t>(zone >> 8), 0, 0, 0, 0, 0, 0, 0,
+			StaticEffect, 0xFF}, "the RGB Fusion header effect") &&
+		applyEffects();
+}
+
+bool UsbRgbGigabyteFusion2::applyEffects()
+{
+	return command({ApplyEffects, 0xFF, static_cast<uint8_t>(_productId == ProductIdIT5711 ? 0x07 : 0x00)}, "the RGB Fusion effect update");
 }
 
 bool UsbRgbGigabyteFusion2::sendColors(const QVector<ColorRgb>& colors)
@@ -176,6 +197,5 @@ bool UsbRgbGigabyteFusion2::restore()
 		return false;
 	}
 	delayNextReport(EffectSwitchTimeMs);
-	return sendLedCounts(_ledCountCodes) &&
-		command({ApplyEffects, 0xFF, static_cast<uint8_t>(_productId == ProductIdIT5711 ? 0x07 : 0x00)}, "the RGB Fusion effect update");
+	return sendLedCounts(_ledCountCodes) && applyEffects();
 }

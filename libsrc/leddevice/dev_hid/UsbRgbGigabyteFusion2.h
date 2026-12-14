@@ -24,6 +24,9 @@ private:
 	bool command(std::initializer_list<uint8_t> bytes, const char* what);
 	bool readReport(uint8_t command, Report& report, const char* what);
 	bool sendLedCounts(const Report& codes);
+	/// Sets the built-in effect of the header with the given index to static black.
+	bool endHeaderEffect(int index);
+	bool applyEffects();
 
 	uint16_t _productId;
 	uint8_t _supportFlags = 0;
