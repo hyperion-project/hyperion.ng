@@ -3,6 +3,8 @@
 #include <cstring>
 
 // Qt includes
+#include <QMutex>
+#include <QMutexLocker>
 #include <QTimer>
 
 // Local Hyperion includes
@@ -10,6 +12,12 @@
 
 namespace {
 	constexpr int WRITE_DELAY_MS = 3000;
+
+	// hidapi has one context for all devices. Its libusb backend frees that context in hid_exit(),
+	// also while another device still uses it: a discovery ends with its temporary device while the
+	// configured one runs. So the context lives from the first HID device to the last.
+	QMutex hidApiMutex;
+	int hidApiUsers = 0;
 
 	unsigned short parseHexValue(const QJsonValue& value)
 	{
@@ -28,6 +36,12 @@ ProviderHID::ProviderHID(const QJsonObject& deviceConfig, const unsigned short v
 	, _delayAfterConnect_ms(0)
 	, _blockedForDelay(false)
 {
+	// Discovery and identification use a device without init(), so the context starts here.
+	const QMutexLocker locker(&hidApiMutex);
+	if (hidApiUsers++ == 0)
+	{
+		hid_init();
+	}
 }
 
 ProviderHID::~ProviderHID()
@@ -36,7 +50,11 @@ ProviderHID::~ProviderHID()
 	{
 		hid_close(_deviceHandle);
 	}
-	hid_exit();
+	const QMutexLocker locker(&hidApiMutex);
+	if (--hidApiUsers == 0)
+	{
+		hid_exit();
+	}
 }
 
 QJsonObject ProviderHID::discover(const QJsonObject& params)
@@ -71,8 +89,13 @@ bool ProviderHID::init(const QJsonObject& deviceConfig)
 		_vendorId = _vendorId != 0 ? _vendorId : parseHexValue(deviceConfig.value("VID"));
 		_productId = _productId != 0 ? _productId : parseHexValue(deviceConfig.value("PID"));
 
-		// Initialize the USB context
-		if (hid_init() != 0)
+		// Initialize the USB context, if the constructor could not
+		int initResult = 0;
+		{
+			const QMutexLocker locker(&hidApiMutex);
+			initResult = hid_init();
+		}
+		if (initResult != 0)
 		{
 			this->setInError("Error initializing the HIDAPI context");
 			isInitOK = false;
