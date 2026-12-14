@@ -1,5 +1,6 @@
 syntax = "proto2";
 package proto;
+option optimize_for = LITE_RUNTIME;
 
 message HyperionRequest {
 	enum Command {

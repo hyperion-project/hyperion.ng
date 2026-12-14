@@ -29,6 +29,7 @@
 
 // Hyperion includes
 #include <hyperion/LedString.h>
+#include <hyperion/IHyperion.h>
 #include <hyperion/PriorityMuxer.h>
 #include <hyperion/MultiColorAdjustment.h>
 #include <hyperion/ColorAdjustment.h>
@@ -65,7 +66,7 @@ class Logger;
 /// The main class of Hyperion. This gives other 'users' access to the attached LedDevice through
 /// the priority muxer.
 ///
-class Hyperion : public QObject, public QEnableSharedFromThis<Hyperion>
+class Hyperion : public IHyperion, public QEnableSharedFromThis<Hyperion>
 {
 	Q_OBJECT
 public:
@@ -87,19 +88,19 @@ public:
 	/// @brief Get instance index of this instance
 	/// @return The index of this instance
 	///
-	quint8 getInstanceIndex() const { return _instIndex; }
+	quint8 getInstanceIndex() const override { return _instIndex; }
 
 	///
 	/// @brief Return the size of led grid
 	///
-	QSize getLedGridSize() const { return _layoutGridSize; }
+	QSize getLedGridSize() const override { return _layoutGridSize; }
 
 	/// gets the methode how image is maped to leds
 	int getLedMappingType() const;
 
 	/// forward smoothing config
 	unsigned addSmoothingConfig(int settlingTime_ms, double ledUpdateFrequency_hz=25.0, unsigned updateDelay=0);
-	unsigned updateSmoothingConfig(unsigned id, int settlingTime_ms=200, double ledUpdateFrequency_hz=25.0, unsigned updateDelay=0);
+	unsigned updateSmoothingConfig(unsigned id, int settlingTime_ms=200, double ledUpdateFrequency_hz=25.0, unsigned updateDelay=0) override;
 
 	VideoMode getCurrentVideoMode() const;
 
@@ -121,12 +122,12 @@ public slots:
 	/// Forces one update to the priority muxer with the current time and (re)writes the led color with applied
 	/// transforms.
 	///
-	void refreshUpdate() const;
+	void refreshUpdate() const override;
 
 	///
 	/// Returns the number of attached leds
 	///
-	int getLedCount() const;
+	int getLedCount() const override;
 
 	///
 	/// @brief  Register a new input by priority, the priority is not active (timeout -100 isn't muxer recognized) until you start to update the data with setInput()
@@ -137,7 +138,7 @@ public slots:
 	/// @param[in] owner       Specific owner string, might be empty
 	/// @param[in] smooth_cfg  The smooth id to use
 	///
-	void registerInput(int priority, hyperion::Components component, const QString& origin = "System", const QString& owner = "", unsigned smooth_cfg = 0);
+	void registerInput(int priority, hyperion::Components component, const QString& origin = "System", const QString& owner = "", unsigned smooth_cfg = 0) override;
 
 	///
 	/// @brief   Update the current color of a priority (prev registered with registerInput())
@@ -148,7 +149,7 @@ public slots:
 	/// @param  clearEffect  Should be true when NOT called from an effect
 	/// @return              True on success, false when priority is not found
 	///
-	bool setInput(int priority, const QVector<ColorRgb>& ledColors, int timeout_ms = PriorityMuxer::ENDLESS, bool clearEffect = true);
+	bool setInput(int priority, const QVector<ColorRgb>& ledColors, int timeout_ms = PriorityMuxer::ENDLESS, bool clearEffect = true) override;
 
 	///
 	/// @brief   Update the current image of a priority (prev registered with registerInput())
@@ -159,7 +160,7 @@ public slots:
 	/// @param  clearEffect  Should be true when NOT called from an effect
 	/// @return              True on success, false when priority is not found
 	///
-	bool setInputImage(int priority, const Image<ColorRgb>& image, int64_t timeout_ms = PriorityMuxer::ENDLESS, bool clearEffect = true);
+	bool setInputImage(int priority, const Image<ColorRgb>& image, int64_t timeout_ms = PriorityMuxer::ENDLESS, bool clearEffect = true) override;
 
 	///
 	/// Writes a single color to all the leds for the given time and priority
@@ -204,7 +205,7 @@ public slots:
 	/// @param[in] forceClearAll Force the clear
 	/// @return              True on success else false (not found)
 	///
-	bool clear(int priority, bool forceClearAll=false);
+	bool clear(int priority, bool forceClearAll=false) override;
 
 #if defined(ENABLE_EFFECTENGINE)
 	/// #############
@@ -247,7 +248,7 @@ public slots:
 	/// @brief Get a pointer to the priorityMuxer instance
 	/// @return      PriorityMuxer instance pointer
 	///
-	QSharedPointer<PriorityMuxer> getMuxerInstance() { return _muxer; }
+	QSharedPointer<PriorityMuxer> getMuxerInstance() override { return _muxer; }
 
 	///
 	/// @brief enable/disable automatic/priorized source selection
@@ -271,7 +272,7 @@ public slots:
 	///
 	/// @return The current priority
 	///
-	int getCurrentPriority() const;
+	int getCurrentPriority() const override;
 
 	///
 	/// Returns true if current priority is given priority
@@ -285,7 +286,10 @@ public slots:
 	///
 	/// @return The list with priorities
 	///
-	QList<int> getActivePriorities() const;
+	QList<int> getActivePriorities() const override;
+
+	/// @brief Get the image scan area (0..1) of a LED
+	bool getLedScanParameters(size_t led, double& hscanBegin, double& hscanEnd, double& vscanBegin, double& vscanEnd) const override;
 
 	///
 	/// Returns the information of all priority channels.
@@ -301,7 +305,7 @@ public slots:
 	///
 	/// @return The information of the given, a not found priority will return lowest priority as fallback
 	///
-	PriorityMuxer::InputInfo getPriorityInfo(int priority) const;
+	PriorityMuxer::InputInfo getPriorityInfo(int priority) const override;
 
 	/// #############
 	/// SETTINGSMANAGER
@@ -310,7 +314,7 @@ public slots:
 	/// @param type  The settingsType from enum
 	/// @return      Data Document
 	///
-	QJsonDocument getSetting(settings::type type) const;
+	QJsonDocument getSetting(settings::type type) const override;
 
 	///
 	/// @brief Save a complete json config
@@ -332,7 +336,7 @@ public slots:
 	/// @param[in] component The component from enum
 	/// @param[in] state The state of the component [true | false]
 	///
-	void setNewComponentState(hyperion::Components component, bool state);
+	void setNewComponentState(hyperion::Components component, bool state) override;
 
 	///
 	/// @brief Get a list of all contrable components and their current state
@@ -345,7 +349,7 @@ public slots:
 	/// @param The component to test
 	/// @return Component state
 	///
-	int isComponentEnabled(hyperion::Components comp) const;
+	int isComponentEnabled(hyperion::Components comp) const override;
 
 	/// sets the methode how image is maped to leds at ImageProcessor
 	void setLedMappingType(int mappingType);
@@ -367,7 +371,7 @@ public slots:
 	///
 	void stop(const QString name = "");
 
-	int getLatchTime() const;
+	int getLatchTime() const override;
 
 	///
 	/// @brief Set hyperion in suspend mode or resume from suspend/idle.
@@ -386,11 +390,9 @@ public slots:
 signals:
 	/// Signal which is emitted when a priority channel is actively cleared
 	/// This signal will not be emitted when a priority channel time out
-	void channelCleared(int priority);
 
 	/// Signal which is emitted when all priority channels are actively cleared
 	/// This signal will not be emitted when a priority channel time out
-	void allChannelsCleared();
 
 	///
 	/// @brief Emits whenever a user request a component state change, it's up the component to listen
@@ -398,7 +400,6 @@ signals:
 	/// @param component  The component from enum
 	/// @param enabled    The new state of the component
 	///
-	void compStateChangeRequest(hyperion::Components component, bool enabled);
 
 	///
 	/// @brief Emits when all (besides excluded) components are subject to state changes
@@ -426,18 +427,11 @@ signals:
 	void currentImage(const Image<ColorRgb> & image);
 
 	/// Signal which is emitted, when a new system proto image should be forwarded
-	void forwardSystemProtoMessage(const QString&, const Image<ColorRgb>&);
 
 	/// Signal which is emitted, when a new V4l proto image should be forwarded
-	void forwardV4lProtoMessage(const QString&, const Image<ColorRgb>&);
 
 	/// Signal which is emitted, when a new Audio proto image should be forwarded
-	void forwardAudioProtoMessage(const QString&, const Image<ColorRgb>&);
 
-#if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
-	/// Signal which is emitted, when a new Flat-/Proto- Buffer image should be forwarded
-	void forwardBufferMessage(const QString&, const Image<ColorRgb>&);
-#endif
 
 	///
 	/// @brief Is emitted from clients who request a videoMode change
@@ -454,7 +448,6 @@ signals:
 	/// @param type   The settings type from enum
 	/// @param data   The data as QJsonDocument
 	///
-	void settingsChanged(settings::type type, const QJsonDocument& data);
 
 	///
 	/// @brief Emits whenever the adjustments have been updated

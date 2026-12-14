@@ -5,7 +5,6 @@
 #include <db/MetaTable.h>
 
 #include <db/InstanceTable.h>
-#include <hyperion/SettingsManager.h>
 
 #include <qsqlrecord.h>
 #include <utils/JsonUtils.h>

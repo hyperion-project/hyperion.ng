@@ -6,6 +6,7 @@ add_library(boblightserver
 )
 
 target_link_libraries(boblightserver
-	hyperion
+	hyperion-interface
 	hyperion-utils
+	$<$<BOOL:${ENABLE_MDNS}>:mdns>
 )

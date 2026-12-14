@@ -1,15 +1,17 @@
 find_program(INNO_SETUP_COMPILER
 	NAMES
-		iscc ISCC
+		ISCC iscc
 	PATHS
+		"C:/Program Files/Inno Setup 7"
+		"C:/Program Files (x86)/Inno Setup 7"
+		"$ENV{LOCALAPPDATA}/Programs/Inno Setup 7"
 		"C:/Program Files (x86)/Inno Setup 6"
 		"C:/Program Files/Inno Setup 6"
-		"C:/Program Files (x86)/Inno Setup 5"
-		"C:/Program Files/Inno Setup 5"
+		"$ENV{LOCALAPPDATA}/Programs/Inno Setup 6"
 )
 
 if(NOT INNO_SETUP_COMPILER)
-	message(FATAL_ERROR "Inno Setup Compiler not found. You won't be able to build setup files.")
+	message(FATAL_ERROR "Inno Setup Compiler (6.3 or newer) not found. You won't be able to build setup files.")
 else()
 	message(STATUS "Using Inno Setup Compiler: ${INNO_SETUP_COMPILER}")
 
@@ -24,6 +26,11 @@ else()
 			list(APPEND ISETUP_ARGS "/d${COMPONENT}=1")
 		endif()
 	endforeach(COMPONENT ${CPACK_COMPONENTS_ALL})
+
+	# 64-bit installer executable, needs Inno Setup 7 (checked in windows.iss)
+	if(CPACK_INNO_64BIT_INSTALLER)
+		list(APPEND ISETUP_ARGS "/dInstaller64Bit=1")
+	endif()
 
 	if(CPACK_BUILD_CONFIG STREQUAL "Release")
 		list(APPEND ISETUP_ARGS "/Q")

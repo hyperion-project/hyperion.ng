@@ -79,6 +79,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update CodeQL runs to exclude external code, plus addressed CodeQL findings
 - Debug support - Annotate or crop the image with borders depending on the detected black borders
 - Instructions How-To build under LibreElec
+- Debian 14 (Forky) armv6 builds are now supported (#2082)
+- Inno Setup 7 is now supported on Windows installer build
+- Switched protobuf integration to the Lite runtime to reduce binary size and avoid features that are not required by Hyperion
 
 ## [2.2.1](https://github.com/hyperion-project/hyperion.ng/releases/tag/2.2.1) - 2026-04-06
 

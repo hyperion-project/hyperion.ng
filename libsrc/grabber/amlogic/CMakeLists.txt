@@ -11,6 +11,6 @@ add_library(amlogic-grabber
 )
 
 target_link_libraries(amlogic-grabber
-	hyperion
+	grabber-base
 	drm-grabber
 )

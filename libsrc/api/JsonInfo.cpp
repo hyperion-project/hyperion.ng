@@ -14,7 +14,7 @@
 
 #include <HyperionConfig.h> // Required to determine the cmake options
 
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 #include <grabber/GrabberConfig.h>
 
 #if defined(ENABLE_EFFECTENGINE)

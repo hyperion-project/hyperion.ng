@@ -18,7 +18,7 @@
 // settings
 #include <utils/settings.h>
 
-class Hyperion;
+class IHyperion;
 class QTcpServer;
 
 ///
@@ -34,7 +34,7 @@ public:
 	/// @param hyperion Hyperion instance
 	/// @param port port number on which to start listening for connections
 	///
-	explicit BoblightServer(const QSharedPointer<Hyperion>& hyperionInstance, const QJsonDocument& config);
+	explicit BoblightServer(const QSharedPointer<IHyperion>& hyperionInstance, const QJsonDocument& config);
 	~BoblightServer() override;
 
 	///
@@ -80,7 +80,7 @@ private slots:
 
 private:
 	/// Hyperion instance pointer
-	QWeakPointer<Hyperion> _hyperionWeak;
+	QWeakPointer<IHyperion> _hyperionWeak;
 
 	/// The TCP server object
 	QTcpServer * _server;

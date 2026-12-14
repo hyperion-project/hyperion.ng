@@ -7,7 +7,7 @@ add_library(dda-grabber
 )
 
 target_link_libraries(dda-grabber
-	hyperion
+	grabber-base
 	d3d11.lib
 	dxgi.lib
 	d2d1.lib

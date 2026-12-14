@@ -5,7 +5,7 @@
 
 // Utils includes
 #include <utils/ColorRgb.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 
 ///
 /// The OsxFrameGrabber is used for creating snapshots of the display (screenshots)

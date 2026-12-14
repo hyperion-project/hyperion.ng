@@ -143,7 +143,7 @@ private:
 	///
 	/// @param message The Proto message to send
 	///
-	void sendMessage(const google::protobuf::Message &message);
+	void sendMessage(const google::protobuf::MessageLite &message);
 
 	///
 	/// Send a standard reply indicating success

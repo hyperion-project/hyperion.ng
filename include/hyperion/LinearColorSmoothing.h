@@ -5,6 +5,9 @@
 #include <vector>
 #include <deque>
 
+// Hyperion includes
+#include <hyperion/SmoothingConfigID.h>
+
 // Qt includes
 #include <QVector>
 #include <QScopedPointer>
@@ -28,13 +31,6 @@ class QTimer;
 class Logger;
 class Hyperion;
 
-enum SmoothingConfigID
-{
-	SYSTEM = 0,
-	PAUSE = 1,
-	EFFECT_DYNAMIC = 2,
-	EFFECT_SPECIFIC = 3
-};
 
 /// Linear Smoothing class
 ///

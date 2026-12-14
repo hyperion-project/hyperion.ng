@@ -41,6 +41,23 @@
       }
     },
     {
+      "name": "prebuilt-deps",
+      "hidden": true,
+      "cacheVariables": {
+        "USE_PRE_BUILT_DEPS": "ON",
+        "FETCH_PRE_BUILT_DEPS": "ON"
+      }
+    },
+    {
+      "name": "linux-ci",
+      "hidden": true,
+      "inherits": [ "prebuilt-deps" ],
+      "cacheVariables": {
+        "PLATFORM": "$env{PLATFORM}",
+        "CPACK_SYSTEM_PROCESSOR": "$env{CPACK_SYSTEM_PROCESSOR}"
+      }
+    },
+    {
       "name": "hyperion-light",
       "hidden": true,
       "cacheVariables": {
@@ -153,6 +170,14 @@
       }
     },
     {
+      "name": "macos-release-ci",
+      "displayName": "GitHub Actions (release) (clang)",
+      "inherits": [
+        "macos-release",
+        "prebuilt-deps"
+      ]
+    },
+    {
       "name": "macos-debug",
       "displayName": "MacOS (debug) (clang)",
       "description": "Build with Clang with Debug Symbols",
@@ -162,6 +187,14 @@
         "lhs": "${hostSystemName}",
         "rhs": "Darwin"
       }
+    },
+    {
+      "name": "macos-debug-ci",
+      "displayName": "GitHub Actions (debug) (clang)",
+      "inherits": [
+        "macos-debug",
+        "prebuilt-deps"
+      ]
     },
     {
       "name": "windows-release",
@@ -175,6 +208,11 @@
       }
     },
     {
+      "name": "windows-release-ci",
+      "displayName": "GitHub Actions (release) (msvc)",
+      "inherits": [ "windows-release", "prebuilt-deps" ]
+    },
+    {
       "name": "windows-relwithdebinfo",
       "displayName": "Windows (RelWithDebInfo) (msvc)",
       "description": "Build with MSVC's CL as Release with Debug Symbols",
@@ -184,6 +222,11 @@
         "lhs": "${hostSystemName}",
         "rhs": "Windows"
       }
+    },
+    {
+      "name": "windows-relwithdebinfo-ci",
+      "displayName": "GitHub Actions (RelWithDebInfo) (msvc)",
+      "inherits": [ "windows-relwithdebinfo", "prebuilt-deps" ]
     },
     {
       "name": "windows-debug",
@@ -208,6 +251,11 @@
       }
     },
     {
+      "name": "linux-release-ci",
+      "displayName": "GitHub Actions (release) (gcc)",
+      "inherits": [ "linux-release", "linux-ci" ]
+    },
+    {
       "name": "linux-debug",
       "displayName": "Linux (debug) (gcc)",
       "description": "Build with GCC with Debug Symbols",
@@ -217,6 +265,11 @@
         "lhs": "${hostSystemName}",
         "rhs": "Linux"
       }
+    },
+    {
+      "name": "linux-debug-ci",
+      "displayName": "GitHub Actions (debug) (gcc)",
+      "inherits": [ "linux-debug", "linux-ci" ]
     }
   ],
   "buildPresets": [
@@ -233,6 +286,12 @@
       }
     },
     {
+      "name": "macos-release-ci",
+      "inherits": [ "macos-release" ],
+      "configurePreset": "macos-release-ci",
+      "targets": "package"
+    },
+    {
       "name": "macos-debug",
       "displayName": "MacOS (debug) (clang)",
       "description": "Build with Clang as Debug",
@@ -243,6 +302,12 @@
         "lhs": "${hostSystemName}",
         "rhs": "Darwin"
       }
+    },
+    {
+      "name": "macos-debug-ci",
+      "inherits": [ "macos-debug" ],
+      "configurePreset": "macos-debug-ci",
+      "targets": "package"
     },
     {
       "name": "windows-release",
@@ -258,6 +323,12 @@
       }
     },
     {
+      "name": "windows-release-ci",
+      "inherits": [ "windows-release" ],
+      "configurePreset": "windows-release-ci",
+      "targets": "package"
+    },
+    {
       "name": "windows-relwithdebinfo",
       "displayName": "Windows (RelWithDebInfo) (msvc)",
       "description": "Build with MSVC's CL as Release with Debug Symbols",
@@ -269,6 +340,12 @@
         "lhs": "${hostSystemName}",
         "rhs": "Windows"
       }
+    },
+    {
+      "name": "windows-relwithdebinfo-ci",
+      "inherits": [ "windows-relwithdebinfo" ],
+      "configurePreset": "windows-relwithdebinfo-ci",
+      "targets": "package"
     },
     {
       "name": "windows-debug",
@@ -296,6 +373,12 @@
       }
     },
     {
+      "name": "linux-release-ci",
+      "inherits": [ "linux-release" ],
+      "configurePreset": "linux-release-ci",
+      "targets": "package"
+    },
+    {
       "name": "linux-debug",
       "displayName": "Linux (debug) (gcc)",
       "description": "Build with GCC with Debug Symbols",
@@ -306,6 +389,92 @@
         "lhs": "${hostSystemName}",
         "rhs": "Linux"
       }
+    },
+      {
+        "name": "linux-debug-ci",
+        "inherits": [ "linux-debug" ],
+        "configurePreset": "linux-debug-ci",
+        "targets": "package"
+      }
+  ],
+  "workflowPresets": [
+    {
+      "name": "macos-release-ci",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "macos-release-ci"
+        },
+        {
+          "type": "build",
+          "name": "macos-release-ci"
+        }
+      ]
+    },
+    {
+      "name": "macos-debug-ci",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "macos-debug-ci"
+        },
+        {
+          "type": "build",
+          "name": "macos-debug-ci"
+        }
+      ]
+    },
+    {
+      "name": "windows-release-ci",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "windows-release-ci"
+        },
+        {
+          "type": "build",
+          "name": "windows-release-ci"
+        }
+      ]
+    },
+    {
+      "name": "windows-relwithdebinfo-ci",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "windows-relwithdebinfo-ci"
+        },
+        {
+          "type": "build",
+          "name": "windows-relwithdebinfo-ci"
+        }
+      ]
+    },
+    {
+      "name": "linux-release-ci",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "linux-release-ci"
+        },
+        {
+          "type": "build",
+          "name": "linux-release-ci"
+        }
+      ]
+    },
+    {
+      "name": "linux-debug-ci",
+      "steps": [
+        {
+          "type": "configure",
+          "name": "linux-debug-ci"
+        },
+        {
+          "type": "build",
+          "name": "linux-debug-ci"
+        }
+      ]
     }
   ]
 }

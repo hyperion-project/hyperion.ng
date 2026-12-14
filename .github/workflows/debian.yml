@@ -56,6 +56,7 @@ jobs:
           fetch-depth: 0  # Ensures all tags are fetched
 
       - name: 🔧 Prepare
+        id: prepare
         shell: bash
         run: |
           tr -d '\n' < .version > temp && mv temp .version
@@ -64,29 +65,28 @@ jobs:
           elif [[ "${{ inputs.nightly }}" = true ]]; then
             echo -n "+nightly$(date '+%Y%m%d')" >> .version
           fi
+          if [[ "${{ matrix.os.architecture[0] }}" == armv* ]] && ! setarch linux32 true 2>/dev/null; then
+            echo "use_qemu=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up QEMU
+        if: ${{ steps.prepare.outputs.use_qemu == 'true' }}
+        uses: docker/setup-qemu-action@v3
 
       - name: 👷 Build
-        shell: bash
         run: |
-          mkdir deploy
-          docker run --rm --platform=${{ matrix.os.architecture[1] }} ${{ env.ENTRYPOINT }} \
-            -v "${{ github.workspace }}/deploy:/deploy" \
-            -v "${{ github.workspace }}:/source:rw" \
-            -v "/tmp/deps:/tmp/deps:rw" \
+          docker run --rm --platform=${{ matrix.os.architecture[1] }} --entrypoint /bin/bash \
+            -v "$GITHUB_WORKSPACE:/source" \
             -w "/source" \
-            -e LANG="C.UTF-8" \
             -e LC_ALL="C.UTF-8" \
-            ghcr.io/hyperion-project/debian:${{ env.DOCKER_TAG }} \
-            /bin/bash -c "
-              git config --global --add safe.directory /source &&
-              cmake --preset linux-${{ env.BUILD_TYPE }} -DUSE_PRE_BUILT_DEPS=ON -DPLATFORM=${{ matrix.os.platform }} ${{ env.CPACK_SYSTEM_PROCESSOR }} &&
-              cmake --build --preset linux-${{ env.BUILD_TYPE }} --target package &&
-              cp /source/build/Hyperion-* /deploy/ 2>/dev/null"
+            -e PLATFORM \
+            -e CPACK_SYSTEM_PROCESSOR \
+            ghcr.io/hyperion-project/debian:${{ inputs.codename }}-qt6 \
+            -ec "cmake --workflow --preset $PRESET"
         env:
-          DOCKER_TAG: ${{ format('{0}-qt6', inputs.codename) }}
-          BUILD_TYPE: ${{ inputs.event_name == 'pull_request' && 'debug' || 'release' }}
-          ENTRYPOINT: ${{ matrix.os.architecture[0] != 'amd64' && '--entrypoint /usr/bin/env' || '' }}
-          CPACK_SYSTEM_PROCESSOR: ${{ format('-DCPACK_SYSTEM_PROCESSOR={0}', matrix.target_lookup[format('{0}', matrix.os.architecture[0])]) || '' }}
+          PRESET: linux-${{ inputs.event_name == 'pull_request' && 'debug' || 'release' }}-ci
+          PLATFORM: ${{ matrix.os.platform }}
+          CPACK_SYSTEM_PROCESSOR: ${{ matrix.target_lookup[matrix.os.architecture[0]] }}
 
       - name: 🧪 Test
         uses: ./.github/actions/test-package
@@ -99,6 +99,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.event_name == 'pull_request' && env.NAME || format('artifact-{0}', env.NAME) }}
-          path: ${{ inputs.event_name == 'pull_request' && 'deploy/*.tar.gz' || 'deploy/Hyperion-*' }}
+          path: ${{ inputs.event_name == 'pull_request' && 'build/*.tar.gz' || 'build/Hyperion-*' }}
         env:
           NAME: ${{ format('debian_{0}_{1}', inputs.codename, matrix.os.architecture[0]) }}

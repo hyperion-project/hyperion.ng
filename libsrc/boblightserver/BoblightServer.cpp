@@ -6,7 +6,7 @@
 #include <boblightserver/BoblightClientConnection.h>
 
 // hyperion includes
-#include <hyperion/Hyperion.h>
+#include <hyperion/IHyperion.h>
 
 // qt incl
 #include <QTcpServer>
@@ -16,7 +16,7 @@
 
 using namespace hyperion;
 
-BoblightServer::BoblightServer(const QSharedPointer<Hyperion>& hyperionInstance,const QJsonDocument& config)
+BoblightServer::BoblightServer(const QSharedPointer<IHyperion>& hyperionInstance,const QJsonDocument& config)
 	: _hyperionWeak(hyperionInstance)
 	, _server(new QTcpServer(this))
 	, _openConnections()
@@ -26,13 +26,13 @@ BoblightServer::BoblightServer(const QSharedPointer<Hyperion>& hyperionInstance,
 {
 	QString subComponent{ "__" };
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		subComponent = hyperion->property("instance").toString();
 
 		// listen for component change
-		connect(hyperion.get(), &Hyperion::compStateChangeRequest, this, &BoblightServer::compStateChangeRequest);
+		connect(hyperion.get(), &IHyperion::compStateChangeRequest, this, &BoblightServer::compStateChangeRequest);
 	}
 	_log = Logger::getInstance("BOBLIGHT", subComponent);
 	TRACK_SCOPE_SUBCOMPONENT();
@@ -61,7 +61,7 @@ void BoblightServer::start()
 
 	Info(_log, "Boblight service started on port: %d", _port);
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		hyperion->setNewComponentState(COMP_BOBLIGHTSERVER, _server->isListening());
@@ -80,7 +80,7 @@ void BoblightServer::stop()
 
 	Info(_log, "Boblight service stopped");
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		hyperion->setNewComponentState(COMP_BOBLIGHTSERVER, _server->isListening());

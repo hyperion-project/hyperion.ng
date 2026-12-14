@@ -16,9 +16,6 @@ services:
       - "8090:8090"
       - "8092:8092"
     volumes:
-      - config:/home/hyperion:rw
       - "${PACKAGES_DIR}:/packages:ro"
     environment:
       - DEBIAN_FRONTEND=noninteractive
-volumes:
-  config:

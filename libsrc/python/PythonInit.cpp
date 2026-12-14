@@ -1,6 +1,6 @@
 #include <python/PythonInit.h>
 #include <python/PythonUtils.h>
-
+#include "utils/global_defines.h"
 // utils
 #include <utils/Logger.h>
 
@@ -20,9 +20,6 @@
 #ifdef _WIN32
 #include <stdexcept>
 #endif
-
-#define STRINGIFY2(x) #x
-#define STRINGIFY(x) STRINGIFY2(x)
 
 PythonInit::PythonInit()
 {

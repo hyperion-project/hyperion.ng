@@ -1,7 +1,7 @@
 #pragma once
 
 #include <HyperionConfig.h> // Required to determine the cmake options
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 #if defined(ENABLE_MF)
 	#include <grabber/video/mediafoundation/MFGrabber.h>

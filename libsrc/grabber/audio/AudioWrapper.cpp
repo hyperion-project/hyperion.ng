@@ -1,5 +1,5 @@
 #include <grabber/audio/AudioWrapper.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 #include <QObject>
 #include <QMetaType>
 

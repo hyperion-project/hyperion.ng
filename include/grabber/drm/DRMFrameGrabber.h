@@ -12,7 +12,7 @@
 // Utils includes
 #include <utils/ColorRgb.h>
 #include <utils/Logger.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 #include <QLoggingCategory>
 
 // Utility includes

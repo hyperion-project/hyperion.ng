@@ -1,12 +1,11 @@
 // STL includes
-#include "hyperion/HyperionIManager.h"
 #include <chrono>
 
 // project includes
 #include <forwarder/MessageForwarder.h>
 
 // hyperion includes
-#include <hyperion/Hyperion.h>
+#include <hyperion/IHyperion.h>
 
 // utils includes
 #include <utils/Logger.h>
@@ -31,7 +30,7 @@ namespace {
 
 } //End of constants
 
-MessageForwarder::MessageForwarder(const QJsonDocument& config)
+MessageForwarder::MessageForwarder(const QJsonDocument& config, InstanceProvider instanceProvider)
 	:
 	_log(Logger::getInstance("NETFORWARDER"))
 	, _config(config)
@@ -41,6 +40,7 @@ MessageForwarder::MessageForwarder(const QJsonDocument& config)
 	, _toBeForwardedInstanceID(NO_INSTANCE_ID)
 	, _hyperionWeak(nullptr)
 	, _muxerWeak(nullptr)
+	, _instanceProvider(std::move(instanceProvider))
 	, _messageForwarderFlatBufHelper(nullptr)
 {
 	TRACK_SCOPE();
@@ -73,7 +73,7 @@ void MessageForwarder::stop()
 {
 	TRACK_SCOPE_CATEGORY(forwarder_flow);
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (!hyperion.isNull())
 	{
 		disconnectFromInstance(_toBeForwardedInstanceID);
@@ -94,48 +94,39 @@ bool MessageForwarder::connectToInstance(quint8 instanceID)
 		return false;
 	}
 
-	bool isConnected{false};
-	if (auto mgr = HyperionIManager::getInstanceWeak().toStrongRef())
+	QSharedPointer<IHyperion> const hyperion = _instanceProvider ? _instanceProvider(_toBeForwardedInstanceID) : nullptr;
+	if (hyperion.isNull())
 	{
-		if (!mgr->isInstanceRunning(_toBeForwardedInstanceID))
-		{
-			Debug(_log, "Forwarder not connected as instance [%u] is not running", _toBeForwardedInstanceID);
-			return false;
-		}
-			
-		Info(_log, "Connect forwarder to instance [%u]", _toBeForwardedInstanceID);
-		QSharedPointer<Hyperion> const hyperion = mgr->getHyperionInstance(_toBeForwardedInstanceID);
-		if (hyperion)
-		{
-			_hyperionWeak = hyperion;
-			_muxerWeak = hyperion->getMuxerInstance();
-
-			// component changes
-			QObject::connect(hyperion.get(), &Hyperion::compStateChangeRequest, this, &MessageForwarder::handleCompStateChangeRequest);
-
-			// connect with Muxer visible priority changes
-			QObject::connect(_muxerWeak.toStrongRef().get(), &PriorityMuxer::visiblePriorityChanged, this, &MessageForwarder::handlePriorityChanges);
-#if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
-			QObject::connect(GlobalSignals::getInstance(), &GlobalSignals::setBufferImage, hyperion.get(), &Hyperion::forwardBufferMessage);
-#endif
-			isConnected = true;
-		}
-
+		Debug(_log, "Forwarder not connected as instance [%u] is not running", _toBeForwardedInstanceID);
+		return false;
 	}
-	return isConnected;
+
+	Info(_log, "Connect forwarder to instance [%u]", _toBeForwardedInstanceID);
+	_hyperionWeak = hyperion;
+	_muxerWeak = hyperion->getMuxerInstance();
+
+	// component changes
+	QObject::connect(hyperion.get(), &IHyperion::compStateChangeRequest, this, &MessageForwarder::handleCompStateChangeRequest);
+
+	// connect with Muxer visible priority changes
+	QObject::connect(_muxerWeak.toStrongRef().get(), &PriorityMuxer::visiblePriorityChanged, this, &MessageForwarder::handlePriorityChanges);
+#if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
+	QObject::connect(GlobalSignals::getInstance(), &GlobalSignals::setBufferImage, hyperion.get(), &IHyperion::forwardBufferMessage);
+#endif
+	return true;
 }
 
 void MessageForwarder::disconnectFromInstance(quint8 instanceID)
 {
 	TRACK_SCOPE_CATEGORY(forwarder_flow) << "instanceID" << instanceID;
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (instanceID == _toBeForwardedInstanceID && !hyperion.isNull())
 	{
 		Debug(_log, "Disconnect forwarder from instance [%u]", instanceID);
 
 #if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
-		QObject::disconnect(GlobalSignals::getInstance(), &GlobalSignals::setBufferImage, hyperion.get(), &Hyperion::forwardBufferMessage);
+		QObject::disconnect(GlobalSignals::getInstance(), &GlobalSignals::setBufferImage, hyperion.get(), &IHyperion::forwardBufferMessage);
 #endif
 
 		handleTargets(false, _config.object());
@@ -192,7 +183,7 @@ void MessageForwarder::handleCompStateChangeRequest(hyperion::Components compone
 
 bool MessageForwarder::isFlatbufferComponent(int priority) const
 {
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion.isNull())
 	{
 		return false;
@@ -224,7 +215,7 @@ bool MessageForwarder::isFlatbufferComponent(int priority) const
 bool MessageForwarder::activateFlatbufferTargets(int priority)
 {
 	TRACK_SCOPE_CATEGORY(forwarder_flow) << "priority" << priority;
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion.isNull())
 	{
 		return false;
@@ -240,13 +231,13 @@ bool MessageForwarder::activateFlatbufferTargets(int priority)
 			hyperion::Components const activeCompId = hyperion->getPriorityInfo(priority).componentId;
 			switch (activeCompId) {
 			case hyperion::COMP_GRABBER:
-				QObject::connect(hyperion.get(), &Hyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage, Qt::UniqueConnection);
+				QObject::connect(hyperion.get(), &IHyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage, Qt::UniqueConnection);
 				break;
 			case hyperion::COMP_V4L:
-				QObject::connect(hyperion.get(), &Hyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage, Qt::UniqueConnection);
+				QObject::connect(hyperion.get(), &IHyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage, Qt::UniqueConnection);
 				break;
 			case hyperion::COMP_AUDIO:
-				QObject::connect(hyperion.get(), &Hyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage, Qt::UniqueConnection);
+				QObject::connect(hyperion.get(), &IHyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage, Qt::UniqueConnection);
 				break;
 #if defined(ENABLE_FLATBUF_SERVER)
 			case hyperion::COMP_FLATBUFSERVER:
@@ -256,7 +247,7 @@ bool MessageForwarder::activateFlatbufferTargets(int priority)
 #endif
 #if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
 
-				QObject::connect(hyperion.get(), &Hyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage, Qt::UniqueConnection);
+				QObject::connect(hyperion.get(), &IHyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage, Qt::UniqueConnection);
 				break;
 #endif
 			default:
@@ -279,7 +270,7 @@ void MessageForwarder::handleTargets(bool start, const QJsonObject& config)
 	stopJsonTargets();
 	stopFlatbufferTargets();
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion.isNull())
 	{
 		return;
@@ -310,7 +301,7 @@ void MessageForwarder::disconnectFlatBufferComponents(int priority) const
 {
 	TRACK_SCOPE_CATEGORY(forwarder_flow) << "priority" << priority;
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion.isNull())
 	{
 		return;
@@ -320,24 +311,24 @@ void MessageForwarder::disconnectFlatBufferComponents(int priority) const
 
 	switch (activeCompId) {
 	case hyperion::COMP_GRABBER:
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 #if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 #endif
 		break;
 	case hyperion::COMP_V4L:
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 #if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 #endif
 		break;
 	case hyperion::COMP_AUDIO:
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 #if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 #endif
 		break;
 #if defined(ENABLE_FLATBUF_SERVER)
@@ -347,17 +338,17 @@ void MessageForwarder::disconnectFlatBufferComponents(int priority) const
 	case hyperion::COMP_PROTOSERVER:
 #endif
 #if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 		break;
 #endif
 	default:
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 #if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
-		QObject::disconnect(hyperion.get(), &Hyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+		QObject::disconnect(hyperion.get(), &IHyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 #endif
 		break;
 	}
@@ -602,14 +593,14 @@ void MessageForwarder::stopFlatbufferTargets()
 
 	if (!_flatbufferTargets.isEmpty())
 	{
-		QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+		QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 		if (!hyperion.isNull())
 		{
-			QObject::disconnect(hyperion.get(), &Hyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
-			QObject::disconnect(hyperion.get(), &Hyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
-			QObject::disconnect(hyperion.get(), &Hyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+			QObject::disconnect(hyperion.get(), &IHyperion::forwardSystemProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+			QObject::disconnect(hyperion.get(), &IHyperion::forwardV4lProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+			QObject::disconnect(hyperion.get(), &IHyperion::forwardAudioProtoMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 #if defined(ENABLE_FLATBUF_SERVER) || defined(ENABLE_PROTOBUF_SERVER)
-			QObject::disconnect(hyperion.get(), &Hyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage);
+			QObject::disconnect(hyperion.get(), &IHyperion::forwardBufferMessage, this, &MessageForwarder::forwardFlatbufferMessage);
 #endif
 		}
 

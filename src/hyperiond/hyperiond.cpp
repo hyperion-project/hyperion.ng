@@ -74,6 +74,7 @@
 
 // InstanceManager Hyperion
 #include <hyperion/HyperionIManager.h>
+#include <hyperion/Hyperion.h>
  
 #if defined(ENABLE_EFFECTENGINE)
 // Init Python
@@ -311,7 +312,12 @@ void HyperionDaemon::createNetworkServices()
 	// Create mDNS-Provider and mDNS-Browser in own thread
 	_mDnsThread.reset(new QThread());
 	_mDnsThread->setObjectName("mDNSThread");
-	_mDNSProvider.reset(new MdnsProvider());
+	QString serviceId;
+	if (auto auth = AuthManager::getInstanceWeak().toStrongRef())
+	{
+		serviceId = auth->getID();
+	}
+	_mDNSProvider.reset(new MdnsProvider(serviceId));
 	_mDNSProvider->moveToThread(_mDnsThread.get());
 	connect(_mDnsThread.get(), &QThread::started, _mDNSProvider.get(), &MdnsProvider::init);
 
@@ -559,7 +565,13 @@ void HyperionDaemon::createNetworkOutputServices()
 	// Create Message Forwarder in thread
 	_messageForwarderThread.reset(new QThread());
 	_messageForwarderThread->setObjectName("MessageForwarderThread");
-	_messageForwarder.reset(new MessageForwarder(getSetting(settings::NETFORWARD)));
+	_messageForwarder.reset(new MessageForwarder(getSetting(settings::NETFORWARD), [](quint8 instance) -> QSharedPointer<IHyperion> {
+		if (auto mgr = HyperionIManager::getInstanceWeak().toStrongRef(); mgr && mgr->isInstanceRunning(instance))
+		{
+			return mgr->getHyperionInstance(instance);
+		}
+		return nullptr;
+	}));
 	_messageForwarder->moveToThread(_messageForwarderThread.get());
 
 	connect(_messageForwarderThread.get(), &QThread::started, _messageForwarder.get(), &MessageForwarder::init);

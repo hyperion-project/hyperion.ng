@@ -3,7 +3,7 @@
 #include <QTimer>
 
 #include <grabber/amlogic/AmlogicGrabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 class AmlogicWrapper : public QObject
 {

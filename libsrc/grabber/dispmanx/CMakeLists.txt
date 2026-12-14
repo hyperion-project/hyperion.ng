@@ -19,7 +19,7 @@ add_library(dispmanx-grabber
 add_definitions(-DBCM_LIBRARY="${BCM_LIBRARY}")
 
 target_link_libraries(dispmanx-grabber
-	hyperion
+	grabber-base
 	${CMAKE_DL_LIBS}
 )
 

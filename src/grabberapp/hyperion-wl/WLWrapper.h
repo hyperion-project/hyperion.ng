@@ -3,7 +3,7 @@
 #include <QTimer>
 
 #include <grabber/pipewire/WaylandGrabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 class WLWrapper : public QObject
 {

@@ -8,7 +8,7 @@
 #include <QJsonDocument>
 
 #include <utils/ColorRgb.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 
 #include <sys/ipc.h>
 #include <sys/shm.h>
@@ -37,7 +37,7 @@ public:
 	bool isAvailable(bool logError = false) override;
 
 	bool open();
-	bool close();	
+	bool close();
 	bool setupDisplay();
 
 	int grabFrame(Image<ColorRgb> & image, bool forceUpdate = false) override;

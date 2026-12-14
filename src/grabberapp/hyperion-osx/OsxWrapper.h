@@ -3,7 +3,7 @@
 #include <QTimer>
 
 #include <grabber/osx/OsxFrameGrabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 class OsxWrapper : public QObject
 {
