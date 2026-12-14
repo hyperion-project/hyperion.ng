@@ -5,6 +5,7 @@
 #include <QMap>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QSet>
 
 #include <utils/WaitTime.h>
 
@@ -64,6 +65,26 @@ UsbRgbController::DeviceId deviceIdOf(const hid_device_info& info)
 	return id;
 }
 
+/// The supported controller at a path, as the enumeration lists it. With hidraw it lists a device
+/// once for each top-level collection, the libusb backend lists no usage, and hid_get_device_info()
+/// names only the first collection, which is not the RGB one of Gigabyte's IT5701/IT5702.
+bool findDeviceId(const QString& path, UsbRgbController::DeviceId& id)
+{
+	const QByteArray encodedPath = path.toUtf8();
+	bool found = false;
+	hid_device_info* const deviceList = hid_enumerate(0, 0);
+	for (const hid_device_info* info = deviceList; info != nullptr && !found; info = info->next)
+	{
+		if (info->path != nullptr && encodedPath == info->path)
+		{
+			id = deviceIdOf(*info);
+			found = UsbRgbController::isSupported(id);
+		}
+	}
+	hid_free_enumeration(deviceList);
+	return found;
+}
+
 QJsonObject describe(const UsbRgbController& controller)
 {
 	QJsonArray headers;
@@ -109,6 +130,7 @@ LedDevice* LedDeviceUsbRgb::construct(const QJsonObject& deviceConfig)
 QJsonObject LedDeviceUsbRgb::discover(const QJsonObject& /*params*/)
 {
 	QJsonArray devices;
+	QSet<QString> paths;
 	hid_device_info* const deviceList = hid_enumerate(0, 0);
 	for (const hid_device_info* info = deviceList; info != nullptr; info = info->next)
 	{
@@ -118,7 +140,14 @@ QJsonObject LedDeviceUsbRgb::discover(const QJsonObject& /*params*/)
 			continue;
 		}
 
+		// A device with more than one top-level collection comes once for each.
 		const QString path = QString::fromUtf8(info->path);
+		if (paths.contains(path))
+		{
+			continue;
+		}
+		paths.insert(path);
+
 		QJsonObject controller;
 		{
 			const QMutexLocker locker(&openControllersMutex);
@@ -238,9 +267,9 @@ int LedDeviceUsbRgb::open()
 		return -1;
 	}
 
-	const hid_device_info* const info = hid_get_device_info(_deviceHandle);
+	UsbRgbController::DeviceId id;
 	_hid.reset(new HidApiDevice(_deviceHandle));
-	_controller.reset(info != nullptr ? UsbRgbController::create(deviceIdOf(*info), *_hid) : nullptr);
+	_controller.reset(findDeviceId(_devicePath, id) ? UsbRgbController::create(id, *_hid) : nullptr);
 	if (_controller.isNull())
 	{
 		return fail(QStringLiteral("%1 is not a supported USB RGB controller").arg(_devicePath), false);

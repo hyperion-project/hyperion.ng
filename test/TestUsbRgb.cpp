@@ -306,6 +306,9 @@ void checkGigabyte()
 	assert(UsbRgbController::isSupported(deviceId(0x048D, 0x5702, 0xFF89, 0x00CC)));
 	assert(!UsbRgbController::isSupported(deviceId(0x048D, 0x5702, 0x0001, 0x0006)));
 	assert(!UsbRgbController::isSupported(deviceId(0x048D, 0x1234, 0xFF89, 0x00CC)));
+	// The first of its two collections is not the RGB one; the libusb backend lists no usage.
+	assert(!UsbRgbController::isSupported(deviceId(0x048D, 0x5702, 0xFF89, 0x0010)));
+	assert(UsbRgbController::isSupported(deviceId(0x048D, 0x5702)));
 
 	Report info = bytes(64, {0xCC});
 	info[8] = 0x22;   // D_LED1 and D_LED2 set to 256 LEDs
