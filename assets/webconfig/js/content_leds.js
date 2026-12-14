@@ -2301,8 +2301,10 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
 
     case "devHID": {
       key = "output";
+      // A configured USB RGB device stays selectable while its controller is not found.
+      const keepConfigured = ledType === "usbrgb" && ledType === window.serverConfig.device.type;
 
-      if (discoveryInfo.devices.length === 0) {
+      if (discoveryInfo.devices.length === 0 && !keepConfigured) {
         enumVals.push("NONE");
         enumTitleVals.push($.i18n('edt_dev_spec_devices_discovered_none'));
         $('#btn_submit_controller').prop('disabled', true);
