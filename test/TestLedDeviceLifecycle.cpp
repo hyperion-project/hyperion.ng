@@ -22,7 +22,7 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	LedDeviceWrapper wrapper{QSharedPointer<Hyperion>()};
+	LedDeviceWrapper wrapper{QSharedPointer<IHyperion>()};
 	int stopped = 0;
 	QObject::connect(&wrapper, &LedDeviceWrapper::isStopped, [&stopped]() { ++stopped; });
 	const QJsonObject config{
