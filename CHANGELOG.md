@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update CodeQL runs to exclude external code, plus addressed CodeQL findings
 - Debug support - Annotate or crop the image with borders depending on the detected black borders
 - Instructions How-To build under LibreElec
+- Update mbedTLS to v4.3.0, Update flatbuffers to v26.12.11, Update Protocol Buffers to 37.0, Update hidapi to 0.16.0, Update rpi_ws281x library
 
 ## [2.2.1](https://github.com/hyperion-project/hyperion.ng/releases/tag/2.2.1) - 2026-04-06
 
