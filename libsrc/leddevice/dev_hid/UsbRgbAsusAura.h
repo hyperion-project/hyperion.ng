@@ -23,8 +23,10 @@ protected:
 
 private:
 	bool request(uint8_t command, uint8_t replyCode, Report& reply, const char* what);
+	void readEffectChannels();
 
-	uint8_t _firstEffectChannel = 0;
+	/// Effect channel of each addressable header, starting with header 1.
+	QVector<uint8_t> _effectChannels;
 };
 
 #endif // USBRGBASUSAURA_H
