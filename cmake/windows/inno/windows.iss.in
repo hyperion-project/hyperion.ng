@@ -15,9 +15,9 @@
 #define VCRedistVersionMajor
 #expr UnpackVersionComponents(StrToVersion(VCRedistVersion), VCRedistVersionMajor, null, null, null)
 
-; x64compatible / arm64 and {autopf} need Inno Setup 6.3 or newer
-#if Ver < EncodeVer(6, 3, 0)
-  #error Inno Setup 6.3.0 or newer is required to build this installer.
+; x64compatible / arm64 and {autopf} need Inno Setup 6.4 or newer
+#if Ver < EncodeVer(6, 4, 0)
+  #error Inno Setup 6.4.0 or newer is required to build this installer.
 #endif
 #ifdef Installer64Bit
   #if Ver < EncodeVer(7, 0, 0)

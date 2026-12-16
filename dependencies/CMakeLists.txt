@@ -719,6 +719,13 @@ if(ENABLE_PROTOBUF_SERVER)
 		if(NOT TARGET ProtoBuf)
 			add_library(ProtoBuf INTERFACE IMPORTED GLOBAL)
 			target_link_libraries(ProtoBuf INTERFACE protobuf::libprotobuf-lite)
+			# The Lite runtime includes utf8_validity.h from its private utf8_range dependency, and that include directory is only directory-scoped inside the Protobuf build tree.
+			if(TARGET utf8_validity)
+				target_link_libraries(ProtoBuf PUBLIC utf8_validity)
+			elseif(protobuf_SOURCE_DIR AND EXISTS "${protobuf_SOURCE_DIR}/third_party/utf8_range/utf8_validity.h")
+				target_include_directories(ProtoBuf SYSTEM PUBLIC
+					"${protobuf_SOURCE_DIR}/third_party/utf8_range")
+			endif()
 		endif()
 
 		# protobuf version detection from: https://github.com/opencv/opencv/blob/4.x/cmake/OpenCVFindProtobuf.cmake

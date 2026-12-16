@@ -117,7 +117,7 @@ public slots:
 	/// Retrieves the current priority input and processes it to update the LEDs.
 	///
 	void update();
-	
+
 	///
 	/// Forces one update to the priority muxer with the current time and (re)writes the led color with applied
 	/// transforms.
@@ -388,19 +388,6 @@ public slots:
 	void setIdle(bool isIdle);
 
 signals:
-	/// Signal which is emitted when a priority channel is actively cleared
-	/// This signal will not be emitted when a priority channel time out
-
-	/// Signal which is emitted when all priority channels are actively cleared
-	/// This signal will not be emitted when a priority channel time out
-
-	///
-	/// @brief Emits whenever a user request a component state change, it's up the component to listen
-	/// 	   and update the component state at the componentRegister
-	/// @param component  The component from enum
-	/// @param enabled    The new state of the component
-	///
-
 	///
 	/// @brief Emits when all (besides excluded) components are subject to state changes
 	///	@param isActive The new state for all components
@@ -426,13 +413,6 @@ signals:
 	///
 	void currentImage(const Image<ColorRgb> & image);
 
-	/// Signal which is emitted, when a new system proto image should be forwarded
-
-	/// Signal which is emitted, when a new V4l proto image should be forwarded
-
-	/// Signal which is emitted, when a new Audio proto image should be forwarded
-
-
 	///
 	/// @brief Is emitted from clients who request a videoMode change
 	///
@@ -442,12 +422,6 @@ signals:
 	/// @brief A new videoMode was requested (called from Daemon!)
 	///
 	void newVideoMode(VideoMode mode);
-
-	///
-	/// @brief Emits whenever a config part changed. SIGNAL PIPE helper for SettingsManager -> HyperionDaemon
-	/// @param type   The settings type from enum
-	/// @param data   The data as QJsonDocument
-	///
 
 	///
 	/// @brief Emits whenever the adjustments have been updated
@@ -538,7 +512,7 @@ private slots:
 	///
 	/// @brief Process images for output.
 	///
-	void processUpdate();	
+	void processUpdate();
 
 signals:
 	void isSetNewComponentState(hyperion::Components component, bool state);
@@ -628,11 +602,11 @@ private:
 	int _layoutLedCount;
 	QString _colorOrder;
 	QSize _layoutGridSize;
-	VideoMode _currVideoMode = VideoMode::VIDEO_2D;	
+	VideoMode _currVideoMode = VideoMode::VIDEO_2D;
 
 	std::atomic<bool> _isUpdatePending{ false };
 	std::atomic<bool> _isUpdateQueued{ false };
-	
+
 	// buffer for leds (with adjustment)
 	QVector<ColorRgb> _ledBuffer;
 

@@ -11,7 +11,7 @@ find_program(INNO_SETUP_COMPILER
 )
 
 if(NOT INNO_SETUP_COMPILER)
-	message(FATAL_ERROR "Inno Setup Compiler (6.3 or newer) not found. You won't be able to build setup files.")
+	message(FATAL_ERROR "Inno Setup Compiler (6.4 or newer) not found. You won't be able to build setup files.")
 else()
 	message(STATUS "Using Inno Setup Compiler: ${INNO_SETUP_COMPILER}")
 

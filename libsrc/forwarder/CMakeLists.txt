@@ -6,7 +6,6 @@ add_library(forwarder
 target_link_libraries(forwarder
 	hyperion-interface
 	hyperion-utils
-	database
 	$<$<BOOL:${ENABLE_MDNS}>:mdns>
 	$<$<BOOL:${ENABLE_FLATBUF_CONNECT}>:flatbufconnect>
 )
