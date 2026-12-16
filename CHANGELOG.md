@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS - Systray: Option to enable/disable autostart at login (#2094)
 - Black border detector: option to keep LED mapping at original position (#2089)
 - Windows DDA Grabber: Support "All Displays" grabbing (#1989)
-- Support for the addressable RGB headers of **MSI motherboards** with a Mystic Light USB controller (per-LED mode, the board is detected automatically) - _Thanks to @dnehring7_
+- Support for the addressable RGB headers of motherboards with a USB lighting controller, device type `usbrgb` (per-LED mode, the controller is detected automatically): **MSI** Mystic Light, **ASUS** Aura USB, **Gigabyte** RGB Fusion 2 USB and **ASRock** Polychrome USB (#2108) - _Thanks to @dnehring7_
 - LED Layout: Classic layout can leave LEDs at the start and end of the strip unmapped, so the frame starts at its physical position - _Thanks to @dnehring7_
 ---
 
@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update CodeQL runs to exclude external code, plus addressed CodeQL findings
 - Debug support - Annotate or crop the image with borders depending on the detected black borders
 - Instructions How-To build under LibreElec
+- Update mbedTLS to v4.3.0, Update flatbuffers to v26.12.11, Update Protocol Buffers to 37.0, Update hidapi to 0.16.0, Update rpi_ws281x library
 - Debian 14 (Forky) armv6 builds supported (#2082)
 - Inno Setup 7 is now supported on Windows installer build
 - Switched protobuf integration to the Lite runtime to reduce binary size and avoid features that are not required by Hyperion

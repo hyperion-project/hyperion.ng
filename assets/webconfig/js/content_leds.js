@@ -24,9 +24,9 @@ var devRPiPWM = ['ws281x'];
 var devRPiGPIO = ['piblaster'];
 var devNET = ['atmoorb', 'cololight', 'fadecandy', 'homeassistant', 'philipshue', 'nanoleaf', 'razer', 'tinkerforge', 'tpm2net', 'udpe131', 'udpartnet', 'udpddp', 'udph801', 'udpraw', 'wled', 'yeelight'];
 var devSerial = ['adalight', 'dmx', 'atmo', 'sedu', 'skydimo', 'tpm2', 'karate'];
-var devHID = ['hyperionusbasp', 'lightpack', 'msimysticlight', 'paintpack', 'rawhid', 'robobloq'];
-// MSI Mystic Light controllers from the last discovery, with their headers' maximum LED counts.
-var msiMysticLightControllers = [];
+var devHID = ['hyperionusbasp', 'lightpack', 'paintpack', 'rawhid', 'robobloq', 'usbrgb'];
+// USB RGB controllers from the last discovery, with their headers' numbers, names and maximum LED counts.
+var usbRgbControllers = [];
 
 var infoTextDefault = '<span>' + $.i18n("conf_leds_device_info_log") + ' </span><a href="" onclick="SwitchToMenuItem(\'MenuItemLogging\')" style="cursor:pointer">' + $.i18n("main_menu_logging_token") + '</a>';
 
@@ -1146,8 +1146,8 @@ $(document).ready(function () {
         case "ws2812_ftdi":
 
         //HID devices
-        case "msimysticlight":
         case "robobloq":
+        case "usbrgb":
 
           if (storedAccess === 'expert') {
             filter.discoverAll = true;
@@ -1162,6 +1162,9 @@ $(document).ready(function () {
             .then(discoveryResult => {
               if (ledType === "wled") {
                 updateElementsWled(ledType);
+              }
+              else if (ledType === "usbrgb") {
+                updateUsbRgbHeaders();
               }
             })
             .catch(error => {
@@ -1270,11 +1273,11 @@ $(document).ready(function () {
         }
           break;
 
-        case "msimysticlight": {
+        case "usbrgb": {
           const output = conf_editor.getEditor("root.specificOptions.output").getValue();
           if (output !== "" && output !== "NONE" && output !== "SELECT") {
-            // A configured Mystic Light device would overwrite the identification pattern.
-            canIdentify = window.serverConfig.device.type !== "msimysticlight";
+            // A configured USB RGB device would overwrite the identification pattern.
+            canIdentify = window.serverConfig.device.type !== "usbrgb";
             canSave = true;
           }
         }
@@ -1799,20 +1802,23 @@ $(document).ready(function () {
         case "udpraw":
           validateUdpRawLedCount(hardwareLedCount);
           break;
-        case "msimysticlight":
-          validateMsiMysticLightLedCount(hardwareLedCount);
+        case "usbrgb":
+          validateUsbRgbLedCount(hardwareLedCount);
           break;
         default:
       }
     });
 
-    const revalidateMsiMysticLight = () => {
-      if (ledType === "msimysticlight") {
-        validateMsiMysticLightLedCount(conf_editor.getEditor("root.generalOptions.hardwareLedCount").getValue());
+    conf_editor.watch('root.specificOptions.header', () => {
+      if (ledType === "usbrgb") {
+        validateUsbRgbLedCount(conf_editor.getEditor("root.generalOptions.hardwareLedCount").getValue());
       }
-    };
-    conf_editor.watch('root.specificOptions.header', revalidateMsiMysticLight);
-    conf_editor.watch('root.specificOptions.output', revalidateMsiMysticLight);
+    });
+    conf_editor.watch('root.specificOptions.output', () => {
+      if (ledType === "usbrgb") {
+        updateUsbRgbHeaders();
+      }
+    });
 
     conf_editor.watch('root.specificOptions.entityIds', () => {
       var entityIds = conf_editor.getEditor("root.specificOptions.entityIds").getValue();
@@ -1934,13 +1940,16 @@ $(document).ready(function () {
         }
         break;
 
-      case "msimysticlight":
       case "robobloq":
+      case "usbrgb":
         params = Object.assign(
           {},
           conf_editor.getEditor("root.generalOptions").getValue(),
           conf_editor.getEditor("root.specificOptions").getValue()
         );
+        if (ledType === "usbrgb") {
+          params.header = selectedUsbRgbHeader();
+        }
         break;
 
       case "adalight":
@@ -2025,6 +2034,9 @@ function saveLedConfig(genDefLayout = false) {
     result.device[key] = specific[key];
   }
   result.device.type = ledType;
+  if (ledType === "usbrgb") {
+    result.device.header = selectedUsbRgbHeader();
+  }
 
   var ledConfig = {};
   var leds = [];
@@ -2289,8 +2301,10 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
 
     case "devHID": {
       key = "output";
+      // A configured USB RGB device stays selectable while its controller is not found.
+      const keepConfigured = ledType === "usbrgb" && ledType === window.serverConfig.device.type;
 
-      if (discoveryInfo.devices.length === 0) {
+      if (discoveryInfo.devices.length === 0 && !keepConfigured) {
         enumVals.push("NONE");
         enumTitleVals.push($.i18n('edt_dev_spec_devices_discovered_none'));
         $('#btn_submit_controller').prop('disabled', true);
@@ -2298,17 +2312,18 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
       }
       else {
         // The device finds its controller itself when the output is "auto".
-        if (ledType === "msimysticlight") {
-          msiMysticLightControllers = discoveryInfo.devices;
+        if (ledType === "usbrgb") {
+          usbRgbControllers = discoveryInfo.devices;
           enumVals.push("auto");
           enumTitleVals.push($.i18n('edt_conf_enum_automatic'));
+          showUsbRgbControllerErrors(usbRgbControllers);
         }
         for (const device of discoveryInfo.devices) {
           enumVals.push(device.path);
 
           let title = device.product || device.manufacturer || "HID";
           if (device.board) {
-            title = device.board + " " + title;
+            title = [device.vendor, device.board].filter(Boolean).join(" ");
           }
           if (device.serialNumber) {
             title += " - " + device.serialNumber;
@@ -2317,6 +2332,9 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
           const identifiers = [device.vendorIdentifier, device.productIdentifier].filter(Boolean);
           if (identifiers.length > 0) {
             title += " (" + identifiers.join("|") + ")";
+          }
+          if (device.error) {
+            title = $.i18n('edt_dev_spec_usbrgb_controller_unusable', title);
           }
           enumTitleVals.push(title);
         }
@@ -2332,7 +2350,7 @@ var updateOutputSelectList = function (ledType, discoveryInfo) {
             enumDefaultVal = configuredOutput;
           }
         }
-        else if (ledType === "msimysticlight") {
+        else if (ledType === "usbrgb") {
           enumDefaultVal = "auto";
         }
         else {
@@ -2736,28 +2754,52 @@ function validateWledLedCount(hardwareLedCount) {
   }
 }
 
-function validateMsiMysticLightLedCount(hardwareLedCount) {
+// The controller the output selects: "auto" opens the first usable one.
+function selectedUsbRgbController() {
+  const output = conf_editor.getEditor("root.specificOptions.output")?.getValue();
+  return usbRgbControllers.find(device => output === "auto" ? !device.error : device.path === output);
+}
+
+// Shows why discovered controllers cannot be used, such as missing access rights.
+function showUsbRgbControllerErrors(controllers) {
+  const errors = controllers.filter(device => device.error)
+    .map(device => encodeHTML($.i18n('edt_dev_spec_usbrgb_controller_error', device.vendor, device.path, device.error)));
+  if (errors.length > 0) {
+    showInfoDialog('warning', $.i18n("conf_leds_config_warning"), errors.join("<br>") + "<br><br>" + $.i18n('edt_dev_spec_usbrgb_controller_access'));
+  }
+}
+
+// Like every select of the editor the header select holds strings, the device expects an integer.
+function selectedUsbRgbHeader() {
+  return Number(conf_editor.getEditor("root.specificOptions.header")?.getValue());
+}
+
+// Offers the headers of the selected controller, with their names and maximum LED counts.
+function updateUsbRgbHeaders() {
   const headerEditor = conf_editor.getEditor("root.specificOptions.header");
-  if (!headerEditor) {
+  const controller = selectedUsbRgbController();
+  if (!headerEditor || !controller?.headers?.length) {
     return;
   }
-  const output = conf_editor.getEditor("root.specificOptions.output")?.getValue();
-  // "auto" opens the first controller found.
-  const controller = output === "auto" ? msiMysticLightControllers[0] : msiMysticLightControllers.find(device => device.path === output);
-  // Without a discovered controller, header 1 (JRAINBOW1) takes up to 200 LEDs, header 2 (JRAINBOW2) up to 240.
-  const maxLedCounts = controller?.maxLedCounts || { "1": 200, "2": 240 };
 
-  let header = Number(headerEditor.getValue());
-  if (!(header in maxLedCounts)) {
-    const fallback = Number(Object.keys(maxLedCounts)[0]);
-    showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('edt_dev_spec_msimysticlight_header_unavailable', controller?.board, header, fallback));
-    header = fallback;
-    headerEditor.setValue(header);
-    return; // Changing the header validates again.
+  const numbers = controller.headers.map(header => header.number);
+  const titles = controller.headers.map(header => $.i18n('edt_dev_spec_usbrgb_header_option', header.name, header.maxLeds));
+  let header = selectedUsbRgbHeader();
+  if (!numbers.includes(header)) {
+    // Only a configured header is worth a warning, not the default of a new device.
+    if (window.serverConfig.device.type === "usbrgb") {
+      showInfoDialog('warning', $.i18n("conf_leds_config_warning"),
+        $.i18n('edt_dev_spec_usbrgb_header_unavailable', [controller.vendor, controller.board].filter(Boolean).join(" "), header, numbers[0]));
+    }
+    header = numbers[0];
   }
+  updateJsonEditorSelection(conf_editor, 'root.specificOptions', 'header', {}, numbers.map(String), titles, String(header));
+}
 
-  const maxLedCount = maxLedCounts[header];
-  if (hardwareLedCount > maxLedCount) {
+function validateUsbRgbLedCount(hardwareLedCount) {
+  const header = selectedUsbRgbHeader();
+  const maxLedCount = selectedUsbRgbController()?.headers?.find(candidate => candidate.number === header)?.maxLeds;
+  if (maxLedCount && hardwareLedCount > maxLedCount) {
     showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('conf_leds_error_hwled_gt_maxled', hardwareLedCount, maxLedCount, maxLedCount));
     conf_editor.getEditor("root.generalOptions.hardwareLedCount").setValue(maxLedCount);
   }

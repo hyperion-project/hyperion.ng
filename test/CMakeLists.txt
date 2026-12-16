@@ -46,7 +46,13 @@ add_executable(test_qtscreenshot TestQtScreenshot.cpp)
 target_link_libraries(test_qtscreenshot Qt${QT_VERSION_MAJOR}::Widgets hyperion-utils)
 
 if(ENABLE_DEV_USB_HID)
-	add_executable(test_msimysticlight_protocol TestMsiMysticLightProtocol.cpp)
+	add_executable(test_usbrgb TestUsbRgb.cpp
+		../libsrc/leddevice/dev_hid/UsbRgbController.cpp
+		../libsrc/leddevice/dev_hid/UsbRgbAsrockPolychrome.cpp
+		../libsrc/leddevice/dev_hid/UsbRgbAsusAura.cpp
+		../libsrc/leddevice/dev_hid/UsbRgbGigabyteFusion2.cpp
+		../libsrc/leddevice/dev_hid/UsbRgbMsiMysticLight.cpp)
+	target_link_libraries(test_usbrgb hyperion-utils)
 endif()
 
 if(ENABLE_DDA)
