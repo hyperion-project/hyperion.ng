@@ -565,13 +565,15 @@ void HyperionDaemon::createNetworkOutputServices()
 	// Create Message Forwarder in thread
 	_messageForwarderThread.reset(new QThread());
 	_messageForwarderThread->setObjectName("MessageForwarderThread");
-	_messageForwarder.reset(new MessageForwarder(getSetting(settings::NETFORWARD), [](quint8 instance) -> QSharedPointer<IHyperion> {
+	auto getInstance = [](quint8 instance) -> QSharedPointer<IHyperion> {
 		if (auto mgr = HyperionIManager::getInstanceWeak().toStrongRef(); mgr && mgr->isInstanceRunning(instance))
 		{
 			return mgr->getHyperionInstance(instance);
 		}
 		return nullptr;
-	}));
+	};
+
+	_messageForwarder.reset(new MessageForwarder(getSetting(settings::NETFORWARD), getInstance));
 	_messageForwarder->moveToThread(_messageForwarderThread.get());
 
 	connect(_messageForwarderThread.get(), &QThread::started, _messageForwarder.get(), &MessageForwarder::init);
