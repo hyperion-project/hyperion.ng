@@ -767,6 +767,8 @@
   "edt_dev_spec_usbrgb_header_option": "$1 (up to $2 LEDs)",
   "edt_dev_spec_usbrgb_header_title": "Addressable RGB header",
   "edt_dev_spec_usbrgb_header_unavailable": "$1 has no addressable header $2. Header $3 is selected instead.",
+  "edt_dev_spec_usbrgb_rgbw_unsupported": "$1 cannot drive RGBW LEDs. The white LED algorithm is set back to \"$2\".",
+  "edt_dev_spec_usbrgb_whiteLedAlgor_info": "For RGBW strips, such as many SK6812 ones: how the white LEDs are set. \"White off\" is for RGB strips. Only Gigabyte controllers can drive RGBW strips.",
   "edt_dev_spec_useAPIv2_title": "Use API v2",
   "edt_dev_spec_useEntertainmentAPI_title": "Use Hue Entertainment API",
   "edt_dev_spec_useOrbSmoothing_title": "Use orb smoothing",

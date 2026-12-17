@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS - Systray: Option to enable/disable autostart at login (#2094)
 - Black border detector: option to keep LED mapping at original position (#2089)
 - Windows DDA Grabber: Support "All Displays" grabbing (#1989)
-- Support for the addressable RGB headers of motherboards with a USB lighting controller, device type `usbrgb` (per-LED mode, the controller is detected automatically): **MSI** Mystic Light, **ASUS** Aura USB, **Gigabyte** RGB Fusion 2 USB and **ASRock** Polychrome USB (#2108) - _Thanks to @dnehring7_
+- Support for the addressable RGB headers of motherboards with a USB lighting controller, device type `usbrgb` (per-LED mode, the controller is detected automatically): **MSI** Mystic Light, **ASUS** Aura USB, **Gigabyte** RGB Fusion 2 USB, also with RGBW strips, and **ASRock** Polychrome USB (#2108) - _Thanks to @dnehring7_
 - LED Layout: Classic layout can leave LEDs at the start and end of the strip unmapped, so the frame starts at its physical position - _Thanks to @dnehring7_
 ---
 
@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - ImageToLedsMap - Pixel index was calculated wrong for images with detected borders (#2023)
   - QHttpServer - Fix memory leak
   - OS events - Lock/screensaver events were ignored when Hyperion runs without being a GUI application, although the session bus is available. The WebUI hid the lock options for every non-GUI Hyperion (#2062) - _Thanks to @aleemont1_
+  - hyperion-osx - Fix the standalone grabber sending empty images, which the server rejected and which stopped the grabber. Screenshot mode now reports an error instead of saving an empty image (#2075)
   - macOS Signal Handler - Exit after a crash instead of hanging at 100% CPU. The stack trace parser assumed the glibc format and faulted on macOS traces
   - V4l2-Grabber - Fix MJPEG support identification and show all supported formats in the help text dynamically (#2072)
   - QT grabber (Windows): saved input "All Displays" is overwritten by "Initialized display 0" during startup (#2065)
@@ -57,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Effects - Stopping an effect no longer leaves the LEDs frozen on its last frame, and an effect restarted right after a stop runs - _Thanks to @dnehring7_
   - Hyperion - A FlatBuffer client that disconnects while Hyperion stops no longer crashes the daemon (SIGSEGV in EffectEngine::channelCleared) - _Thanks to @dnehring7_
   - LedDevice - Disabling the device cancels a pending enable retry, so the retry cannot reopen a device that was switched off - _Thanks to @dnehring7_
+  - LedDevice - A recoverable error while switching on an enabled device (e.g. a network timeout when a source becomes available again) is retried, instead of leaving the device disabled until it is re-enabled by hand
 
 ---
 ### Technical

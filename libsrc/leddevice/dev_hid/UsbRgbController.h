@@ -2,6 +2,7 @@
 #define USBRGBCONTROLLER_H
 
 #include <utils/ColorRgb.h>
+#include <utils/ColorRgbw.h>
 
 #include <QElapsedTimer>
 #include <QString>
@@ -54,8 +55,17 @@ public:
 	{
 		int number;    ///< 1-based number, as the board or the vendor's software counts
 		QString name;  ///< Label on the board, or the vendor's name for it
-		int maxLeds;   ///< Most LEDs the controller drives on it
+		int maxLeds;   ///< Most RGB LEDs the controller drives on it
 	};
+
+	/// The bytes of a strip's LEDs: red, green and blue, or with white as well.
+	enum class LedType
+	{
+		Rgb,
+		Rgbw
+	};
+	/// "RGB" or "RGBW", for messages.
+	static QString ledTypeName(LedType ledType);
 
 	virtual ~UsbRgbController() = default;
 	UsbRgbController(const UsbRgbController&) = delete;
@@ -75,14 +85,21 @@ public:
 	const QVector<Header>& headers() const { return _headers; }
 	const Header* findHeader(int number) const;
 
+	/// Whether the controller can drive RGBW strips, with 4 bytes per LED.
+	virtual bool supportsRgbw() const { return false; }
+	/// Most LEDs of the given type on a header, 0 if the controller cannot drive them.
+	int maxLeds(const Header& header, LedType ledType) const;
+
 	/// Saves the controller state and switches the header to per-LED mode for the given number
 	/// of LEDs. Does nothing if the controller is started already. If stop() is not going to
 	/// restore the header, a controller may also end an effect of its own on it.
-	bool start(int header, int ledCount, bool restoreLater = true);
+	bool start(int header, int ledCount, bool restoreLater = true, LedType ledType = LedType::Rgb);
 	bool isStarted() const { return _started; }
 
-	/// Sends one frame. Missing colors are sent black, surplus ones are dropped.
+	/// Sends one frame to an RGB strip. Missing colors are sent black, surplus ones are dropped.
 	bool write(const QVector<ColorRgb>& colors);
+	/// Sends one frame to an RGBW strip, as write() for RGB.
+	bool write(const QVector<ColorRgbw>& colors);
 
 	/// Gives the header back to the state saved by start().
 	bool stop();
@@ -98,6 +115,8 @@ public:
 	/// @param currentLimitMa Estimated current limit, 0 for none
 	///
 	static void scale(QVector<ColorRgb>& colors, int brightness, int currentLimitMa);
+	/// Scales the colors of an RGBW strip, as scale() for RGB, with the white LEDs in the current.
+	static void scale(QVector<ColorRgbw>& colors, int brightness, int currentLimitMa);
 
 	/// Lowest current limit accepted for a strip: its standby current.
 	static int minimumCurrentLimitMa(int ledCount);
@@ -120,12 +139,15 @@ protected:
 	virtual bool enterDirectMode() = 0;
 	/// Sends exactly ledCount() colors.
 	virtual bool sendColors(const QVector<ColorRgb>& colors) = 0;
+	/// Sends exactly ledCount() colors to an RGBW strip. Only for controllers that support RGBW.
+	virtual bool sendRgbwColors(const QVector<ColorRgbw>& colors);
 	/// Gives the header back to the state saved by enterDirectMode().
 	virtual bool restore() = 0;
 
 	/// Header selected by start().
 	const Header& header() const { return _header; }
 	int ledCount() const { return _ledCount; }
+	LedType ledType() const { return _ledType; }
 	/// Whether stop() is going to restore the header, as given to start().
 	bool restoreLater() const { return _restoreLater; }
 
@@ -146,8 +168,15 @@ protected:
 	bool sendOutput(const Report& report, const char* what);
 	/// Sends an output report and reads the controller's input report in reply.
 	bool exchange(const Report& request, Report& reply, const char* what);
+	/// Drops the input reports that wait to be read, so the next read gets the reply to the next request.
+	/// Other programs' requests are answered to every open handle on Windows.
+	void discardInput();
 	/// Keeps the next report back for some time, for commands the controller needs time for.
 	void delayNextReport(int delayMs);
+
+	/// Bytes per LED of an RGB and of an RGBW strip.
+	static constexpr int RgbBytes = 3;
+	static constexpr int RgbwBytes = 4;
 
 	/// Byte positions of the red, green and blue values of an LED.
 	struct ChannelOrder
@@ -161,19 +190,21 @@ protected:
 
 	/// Copies count colors, from colors[first] on, to out at offset, 3 bytes per LED in the given order.
 	static void putColors(Report& out, int offset, const QVector<ColorRgb>& colors, int first, int count, ChannelOrder order);
+	/// Copies count colors as putColors() for RGB, 4 bytes per LED with white after the colors.
+	static void putColors(Report& out, int offset, const QVector<ColorRgbw>& colors, int first, int count, ChannelOrder order);
 
 	///
-	/// @brief Splits the colors into packets of at most perPacket LEDs and calls
-	/// send(first, count, isLast) for each, with first as the index of the first LED.
+	/// @brief Splits a number of LEDs, or of bytes, into packets of at most perPacket and calls
+	/// send(first, count, isLast) for each, with first as the index of the first one.
 	/// Stops at the first packet that fails.
 	///
 	template<typename Send>
-	static bool forEachPacket(int ledCount, int perPacket, Send&& send)
+	static bool forEachPacket(int total, int perPacket, Send&& send)
 	{
-		for (int first = 0; first < ledCount; first += perPacket)
+		for (int first = 0; first < total; first += perPacket)
 		{
-			const int count = qMin(perPacket, ledCount - first);
-			if (!send(first, count, first + count == ledCount))
+			const int count = qMin(perPacket, total - first);
+			if (!send(first, count, first + count == total))
 			{
 				return false;
 			}
@@ -190,6 +221,7 @@ private:
 	QVector<Header> _headers;
 	Header _header{};
 	int _ledCount = 0;
+	LedType _ledType = LedType::Rgb;
 	bool _restoreLater = true;
 	bool _started = false;
 	QString _lastError;

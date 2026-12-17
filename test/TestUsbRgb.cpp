@@ -126,12 +126,33 @@ QVector<ColorRgb> colorRamp(int count)
 	return colors;
 }
 
+QVector<ColorRgbw> rgbwRamp(int count)
+{
+	QVector<ColorRgbw> colors;
+	for (int i = 0; i < count; ++i)
+	{
+		colors.append(ColorRgbw{static_cast<uint8_t>(i), static_cast<uint8_t>(i + 100), static_cast<uint8_t>(i + 200),
+			static_cast<uint8_t>(i + 50)});
+	}
+	return colors;
+}
+
 int channelSum(const QVector<ColorRgb>& colors)
 {
 	int sum = 0;
 	for (const ColorRgb& color : colors)
 	{
 		sum += color.red + color.green + color.blue;
+	}
+	return sum;
+}
+
+int channelSum(const QVector<ColorRgbw>& colors)
+{
+	int sum = 0;
+	for (const ColorRgbw& color : colors)
+	{
+		sum += color.red + color.green + color.blue + color.white;
 	}
 	return sum;
 }
@@ -158,6 +179,16 @@ void checkScaling()
 	QVector<ColorRgb> colors{{200, 150, 100}};
 	UsbRgbController::scale(colors, 80, 2500);
 	assert(colors[0].red == 160 && colors[0].green == 120 && colors[0].blue == 80);
+
+	// The white LEDs of an RGBW strip count for the current as well.
+	const QVector<ColorRgbw> rgbwWhite(150, ColorRgbw{255, 255, 255, 255});
+	QVector<ColorRgbw> rgbw = rgbwWhite;
+	UsbRgbController::scale(rgbw, 80, 2500);
+	assert(rgbw.front().red == 49 && rgbw.back().white == 49);
+	assert(channelSum(rgbw) * 20 <= (2500 - UsbRgbController::minimumCurrentLimitMa(150)) * 255);
+	rgbw = rgbwWhite;
+	UsbRgbController::scale(rgbw, 80, 0);
+	assert(rgbw.front().red == 204 && rgbw.front().white == 204);
 
 	const auto ruler = UsbRgbController::ruler(200);
 	assert(ruler.size() == 200);
@@ -198,6 +229,10 @@ void checkMsi()
 		const QScopedPointer<UsbRgbController> controller(UsbRgbController::create(deviceId(0x1462, 0x7C67, 0x0001), hid));
 		assert(controller->probe() && controller->headers().size() == 1);
 		assert(controller->findHeader(2) == nullptr);
+		// Mystic Light cannot drive RGBW strips.
+		assert(!controller->supportsRgbw() && controller->maxLeds(controller->headers()[0], UsbRgbController::LedType::Rgbw) == 0);
+		assert(!controller->start(1, 10, true, UsbRgbController::LedType::Rgbw) && !controller->isStarted());
+		assert(controller->lastError().contains("cannot drive RGBW"));
 	}
 	{
 		const QScopedPointer<UsbRgbController> unknown(UsbRgbController::create(deviceId(0x0DB0, 0x0076), hid));
@@ -250,8 +285,15 @@ void checkAsus()
 	assert(!UsbRgbController::isSupported(deviceId(0x0B05, 0x1867))); // Addressable controller, no motherboard
 
 	QByteArray firmware = "AULA3-6K75-0207";
+	uint8_t headerCount = 3;
+	uint8_t mainboardLeds = 6;
+	// Types of the effect channels the controller describes, none for a controller that does not answer.
+	QVector<uint8_t> channelTypes;
+	uint8_t selectedChannel = 0;
+	// Whether the controller also answers the channel selection, which the description request must skip.
+	bool answerSelection = false;
 	FakeHid hid;
-	hid.inputReply = [&firmware](const Report& output) {
+	hid.inputReply = [&](const Report& output) {
 		Report reply = bytes(65, {0xEC});
 		if (output[1] == 0x82)
 		{
@@ -261,8 +303,24 @@ void checkAsus()
 		else if (output[1] == 0xB0)
 		{
 			reply[1] = 0x30;
-			reply[4 + 0x02] = 3;    // Addressable headers
-			reply[4 + 0x1B] = 6;    // On-board LEDs
+			reply[4 + 0x02] = headerCount;
+			reply[4 + 0x1B] = mainboardLeds;
+		}
+		else if (output[1] == 0x31)
+		{
+			selectedChannel = output[2];
+			if (!answerSelection)
+			{
+				return Report{};
+			}
+			reply[1] = 0x31;
+			reply[2] = selectedChannel;
+		}
+		else if (output[1] == 0xB1 && !channelTypes.isEmpty())
+		{
+			reply[1] = 0x31;
+			reply[2] = selectedChannel;
+			reply[3] = selectedChannel < channelTypes.size() ? channelTypes.at(selectedChannel) : 0;
 		}
 		else
 		{
@@ -277,11 +335,17 @@ void checkAsus()
 	assert(controller->headers().size() == 3 && controller->headers()[2].number == 3 && controller->headers()[2].maxLeds == 500);
 	hid.take();
 
+	// The LED output is switched on, five times as liquidctl does, then the header goes into direct mode.
+	constexpr int switchOn = 2 * 5;
 	assert(controller->start(2, 30));
 	auto sent = hid.take();
-	assert(sent.size() == 2 && sent[0].type == 'O');
-	assert(sent[0].data == bytes(65, {0xEC, 0x52, 0x53, 0x00, 0x01}));
-	assert(sent[1].data == bytes(65, {0xEC, 0x35, 0x02, 0x00, 0x00, 0xFF}));
+	assert(sent.size() == switchOn + 2 && sent[0].type == 'O');
+	for (int i = 0; i < switchOn; i += 2)
+	{
+		assert(sent[i].data == bytes(65, {0xEC, 0x38, 0x01, 0x01}) && sent[i + 1].data == bytes(65, {0xEC, 0x38, 0x00, 0x01}));
+	}
+	assert(sent[switchOn].data == bytes(65, {0xEC, 0x52, 0x53, 0x00, 0x01}));
+	assert(sent[switchOn + 1].data == bytes(65, {0xEC, 0x35, 0x02, 0x00, 0x00, 0xFF}));
 
 	const auto colors = colorRamp(30);
 	assert(controller->write(colors));
@@ -298,15 +362,55 @@ void checkAsus()
 	// Offsets above 255 carry a flag.
 	assert(controller->start(1, 300) && controller->write(colorRamp(300)));
 	sent = hid.take();
-	assert(sent.size() == 2 + 15);
-	assert(sent[2 + 12].data[2] == 0x00 && sent[2 + 12].data[3] == 240);
-	assert(sent[2 + 13].data[2] == 0x10 && sent[2 + 13].data[3] == 4);
-	assert(sent[2 + 14].data[2] == 0x90 && sent[2 + 14].data[3] == 24 && sent[2 + 14].data[4] == 20);
+	assert(sent.size() == switchOn + 2 + 15);
+	sent.remove(0, switchOn + 2);
+	assert(sent[12].data[2] == 0x00 && sent[12].data[3] == 240);
+	assert(sent[13].data[2] == 0x10 && sent[13].data[3] == 4);
+	assert(sent[14].data[2] == 0x90 && sent[14].data[3] == 24 && sent[14].data[4] == 20);
 
 	// AULA3-AR32 counts the addressable headers first.
 	firmware = "AULA3-AR32-0218";
 	const QScopedPointer<UsbRgbController> ar32(UsbRgbController::create(deviceId(0x0B05, 0x19AF, 0xFF72, 0x00A1), hid));
 	assert(ar32->probe() && ar32->start(2, 10));
+	assert(hid.take().last().data == bytes(65, {0xEC, 0x35, 0x01, 0x00, 0x00, 0xFF}));
+
+	// The effect channels the controller describes win over the guess. ROG STRIX B550-F GAMING,
+	// AULA3-AR42-0222: five on-board channels, then its only addressable header.
+	firmware = "AULA3-AR42-0222";
+	headerCount = 1;
+	mainboardLeds = 5;
+	channelTypes = {0x10, 0x10, 0x10, 0x10, 0x10, 0x20};
+	const QScopedPointer<UsbRgbController> ar42(UsbRgbController::create(deviceId(0x0B05, 0x1939), hid));
+	assert(ar42->probe() && ar42->headers().size() == 1);
+	sent = hid.take();
+	assert(sent.size() == 2 + 7 * 2); // Channels 0 to 5, then the end of the list.
+	assert(sent[2].data == bytes(65, {0xEC, 0x31, 0x00}) && sent[3].data == bytes(65, {0xEC, 0xB1}));
+	assert(sent[2 + 6 * 2].data == bytes(65, {0xEC, 0x31, 0x06}));
+	assert(ar42->start(1, 19));
+	assert(hid.take().last().data == bytes(65, {0xEC, 0x35, 0x05, 0x00, 0x00, 0xFF}));
+	assert(ar42->write(colorRamp(19)) && hid.take().first().data.mid(0, 5) == bytes(5, {0xEC, 0x40, 0x80, 0, 19}));
+
+	// ROG STRIX B760-F GAMING WIFI, AULA3-AR32-0304 (OpenRGB MR 3971): three on-board channels,
+	// then headers 1 to 3, unlike the AR32 guess.
+	firmware = "AULA3-AR32-0304";
+	headerCount = 3;
+	mainboardLeds = 6;
+	channelTypes = {0x10, 0x10, 0x10, 0x20, 0x21, 0x22};
+	const QScopedPointer<UsbRgbController> b760(UsbRgbController::create(deviceId(0x0B05, 0x19AF, 0xFF72, 0x00A1), hid));
+	assert(b760->probe() && b760->start(2, 10));
+	assert(hid.take().last().data == bytes(65, {0xEC, 0x35, 0x04, 0x00, 0x00, 0xFF}));
+
+	// A reply to the channel selection waits in the input when the description is requested.
+	answerSelection = true;
+	const QScopedPointer<UsbRgbController> answering(UsbRgbController::create(deviceId(0x0B05, 0x19AF, 0xFF72, 0x00A1), hid));
+	assert(answering->probe() && answering->start(2, 10));
+	assert(hid.take().last().data == bytes(65, {0xEC, 0x35, 0x04, 0x00, 0x00, 0xFF}));
+	answerSelection = false;
+
+	// A description that misses a header keeps the guess.
+	channelTypes = {0x10, 0x20, 0x21};
+	const QScopedPointer<UsbRgbController> partial(UsbRgbController::create(deviceId(0x0B05, 0x19AF, 0xFF72, 0x00A1), hid));
+	assert(partial->probe() && partial->start(2, 10));
 	assert(hid.take().last().data == bytes(65, {0xEC, 0x35, 0x01, 0x00, 0x00, 0xFF}));
 }
 
@@ -385,6 +489,27 @@ void checkGigabyte()
 	assert(sent[2].data == bytes(64, {0xCC, 0x28, 0xFF, 0x00}));
 	assert(sent[3].data == bytes(64, {0xCC, 0x34, 0x12, 0x44, 0x00}));
 	assert(sent[4].data == bytes(64, {0xCC, 0x32, 0x02}));
+
+	// RGBW: 4 bytes per LED, white after the colors in the header's order. 50 LEDs take 200
+	// bytes, 67 RGB LEDs of the controller, so the LED count setting is 256.
+	assert(controller->stop());
+	hid.take();
+	assert(controller->supportsRgbw() && controller->maxLeds(controller->headers()[1], UsbRgbController::LedType::Rgbw) == 768);
+	assert(!controller->start(2, 769, true, UsbRgbController::LedType::Rgbw) && controller->lastError().contains("768 RGBW"));
+	assert(controller->start(2, 50, true, UsbRgbController::LedType::Rgbw));
+	sent = hid.take();
+	assert(sent.size() == 3 && sent[1].data == bytes(64, {0xCC, 0x34, 0x22, 0x44, 0x00}));
+	assert(!controller->write(colorRamp(50)) && hid.take().isEmpty());
+	assert(controller->write(rgbwRamp(50)));
+	sent = hid.take();
+	assert(sent.size() == 4);
+	assert(sent[0].data.mid(0, 10) == bytes(10, {0xCC, 0x59, 0, 0, 57, 0, 100, 200, 50, 1}));
+	// Byte 57 is the green value of LED 14.
+	assert(sent[1].data.mid(0, 9) == bytes(9, {0xCC, 0x59, 57, 0, 57, 114, 214, 64, 15}));
+	// The last packet starts with the white value of LED 42 and ends with one byte of padding.
+	const Report& lastRgbw = sent[3].data;
+	assert(lastRgbw.mid(0, 10) == bytes(10, {0xCC, 0x59, 171, 0, 30, 92, 43, 143, 243, 93}));
+	assert(lastRgbw[5 + 28] == 99 && lastRgbw[5 + 29] == 0);
 
 	// IT5711: four headers, with the calibration of D_LED3 and D_LED4 from a second report.
 	info[11] = 0;

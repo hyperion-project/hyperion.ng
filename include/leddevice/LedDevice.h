@@ -125,7 +125,7 @@ public:
 	///
 	/// @param[in] isRecoverable
 	///
-	void setIsRecoverable(bool isRecoverable = true) { _isDeviceRecoverable = isRecoverable; }
+	void setIsRecoverable(bool isRecoverable = true) { _isLastErrorRecoverable = isRecoverable; }
 
 	///
 	/// @brief Discover devices of this type available (for configuration).
@@ -499,8 +499,8 @@ protected:
 	/// Is the device in error state and stopped?
 	bool _isDeviceInError;
 
-	/// Is the device in error state, but is retries might resolve the situation?
-	bool _isDeviceRecoverable;
+	/// Can retries resolve the device's last error? Set by setIsRecoverable() and setInError()
+	bool _isLastErrorRecoverable;
 
 	/// Timestamp of last write
 	QDateTime _lastWriteTime;
@@ -521,6 +521,16 @@ protected slots:
 	/// @param[in] isRecoverable If False, no further retries will be done
 	///
 	virtual void setInError( const QString& errorMsg, bool isRecoverable=true);
+
+	///
+	/// @brief Retry enabling the device, if switching it on while it was enabled failed with a recoverable error.
+	///
+	/// A switch-on outside of enable() (e.g. when a source becomes available again) that fails with an error
+	/// has disabled the device, and nothing else would enable it again. enable() schedules its own retry.
+	///
+	/// @param[in] wasEnabled Was the device enabled when switching on started?
+	///
+	void retryEnableAfterSwitchOnError(bool wasEnabled);
 
 private slots:
 

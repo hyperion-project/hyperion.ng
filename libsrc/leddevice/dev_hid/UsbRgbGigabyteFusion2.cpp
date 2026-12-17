@@ -146,9 +146,12 @@ bool UsbRgbGigabyteFusion2::readInfo()
 bool UsbRgbGigabyteFusion2::enterDirectMode()
 {
 	const int index = header().number - 1;
+	// The LED count setting counts RGB LEDs: an RGBW strip needs 4 bytes for each of its LEDs.
+	const int bytesPerLed = ledType() == LedType::Rgbw ? RgbwBytes : RgbBytes;
+	const int controllerLeds = (ledCount() * bytesPerLed + RgbBytes - 1) / RgbBytes;
 	Report codes = _ledCountCodes;
 	const int shift = index % 2 == 0 ? 0 : 4;
-	codes[index / 2] = static_cast<uint8_t>((codes[index / 2] & ~(0x0F << shift)) | ledCountCode(ledCount()) << shift);
+	codes[index / 2] = static_cast<uint8_t>((codes[index / 2] & ~(0x0F << shift)) | ledCountCode(controllerLeds) << shift);
 
 	// Windows' dynamic lighting would take the controller over again. Without a later restore, a
 	// running effect of the header is ended too; with one it stays, as the controller cannot report it.
@@ -181,11 +184,28 @@ bool UsbRgbGigabyteFusion2::applyEffects()
 
 bool UsbRgbGigabyteFusion2::sendColors(const QVector<ColorRgb>& colors)
 {
-	const int index = header().number - 1;
-	return forEachPacket(static_cast<int>(colors.size()), LedsPerPacket, [&](int first, int count, bool /*isLast*/) {
-		Report packet = report(ReportSize, {ReportId, Headers[index].colorReport, static_cast<uint8_t>(first * 3),
-			static_cast<uint8_t>(first * 3 >> 8), static_cast<uint8_t>(count * 3)});
-		putColors(packet, ColorOffset, colors, first, count, _channelOrders.at(index));
+	const int count = static_cast<int>(colors.size());
+	Report bytes(count * RgbBytes, 0);
+	putColors(bytes, 0, colors, 0, count, _channelOrders.at(header().number - 1));
+	return sendBytes(bytes);
+}
+
+bool UsbRgbGigabyteFusion2::sendRgbwColors(const QVector<ColorRgbw>& colors)
+{
+	const int count = static_cast<int>(colors.size());
+	Report bytes(count * RgbwBytes, 0);
+	putColors(bytes, 0, colors, 0, count, _channelOrders.at(header().number - 1));
+	return sendBytes(bytes);
+}
+
+bool UsbRgbGigabyteFusion2::sendBytes(Report bytes)
+{
+	bytes.resize((static_cast<int>(bytes.size()) + RgbBytes - 1) / RgbBytes * RgbBytes);
+	const uint8_t colorReport = Headers[header().number - 1].colorReport;
+	return forEachPacket(static_cast<int>(bytes.size()), LedsPerPacket * RgbBytes, [&](int first, int count, bool /*isLast*/) {
+		Report packet = report(ReportSize, {ReportId, colorReport, static_cast<uint8_t>(first), static_cast<uint8_t>(first >> 8),
+			static_cast<uint8_t>(count)});
+		std::copy_n(bytes.constBegin() + first, count, packet.begin() + ColorOffset);
 		return sendFeature(packet, "RGB Fusion colors");
 	});
 }

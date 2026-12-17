@@ -785,11 +785,10 @@ int OsxFrameGrabber::grabFrame(Image<ColorRgb> & image, bool /*forceUpdate*/)
 		return -1;
 	}
 
-	convertCGImage(dispImage, image);
+	const int rc = convertCGImage(dispImage, image);
 	CGImageRelease(dispImage);
+	return rc;
 #endif
-
-	return 0;
 }
 
 bool OsxFrameGrabber::setFramerate(int fps)
