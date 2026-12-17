@@ -19,8 +19,19 @@ public:
 	int failuresLeft{0};
 	bool failRecoverable{true};
 	int switchOnTries{0};
+	// Network devices (dev_net) mark themselves recoverable each time they are opened.
+	bool recoverableOnOpen{false};
 
 protected:
+	int open() override
+	{
+		if (recoverableOnOpen)
+		{
+			setIsRecoverable(true);
+		}
+		return LedDevice::open();
+	}
+
 	int write(const QVector<ColorRgb>& /*ledValues*/) override { return 0; }
 
 	bool storeState() override
@@ -125,6 +136,45 @@ int main(int argc, char** argv)
 		device.failuresLeft = 1;
 		assert(!device.switchOn());
 		device.disable();
+		waitMs(1500);
+		assert(!device.componentState());
+		assert(device.switchOnTries == 1);
+	}
+
+	// A network device, which marks itself recoverable when opened, retries a recoverable
+	// switch-on error and is enabled again.
+	{
+		FakeLedDevice device(config());
+		device.recoverableOnOpen = true;
+		startEnabledAndSwitchOff(device);
+		device.failuresLeft = 1;
+		assert(!device.switchOn());
+		waitMs(1500);
+		assert(device.componentState());
+		assert(device.switchOnTries == 2);
+	}
+
+	// A network device does not retry a non-recoverable error while switching on an enabled
+	// device, although it was opened as recoverable.
+	{
+		FakeLedDevice device(config());
+		device.recoverableOnOpen = true;
+		startEnabledAndSwitchOff(device);
+		device.failuresLeft = 1;
+		device.failRecoverable = false;
+		assert(!device.switchOn());
+		waitMs(1500);
+		assert(!device.componentState());
+		assert(device.switchOnTries == 1);
+	}
+
+	// A network device does not retry a non-recoverable error while enabling either.
+	{
+		FakeLedDevice device(config());
+		device.recoverableOnOpen = true;
+		device.failuresLeft = 100;
+		device.failRecoverable = false;
+		device.start();
 		waitMs(1500);
 		assert(!device.componentState());
 		assert(device.switchOnTries == 1);

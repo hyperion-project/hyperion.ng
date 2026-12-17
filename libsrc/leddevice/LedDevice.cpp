@@ -64,7 +64,6 @@ LedDevice::LedDevice(const QJsonObject& deviceConfig, QObject* parent)
 	, _isDeviceReady(false)
 	, _isOn(false)
 	, _isDeviceInError(false)
-	, _isDeviceRecoverable(false)
 	, _isLastErrorRecoverable(false)
 	, _lastWriteTime(QDateTime::currentDateTime())
 	, _enableAttemptsTimer(nullptr)
@@ -152,10 +151,6 @@ void LedDevice::setInError(const QString& errorMsg, bool isRecoverable)
 	_isLastErrorRecoverable = isRecoverable;
 	this->stopRefreshTimer();
 
-	if (isRecoverable)
-	{
-		_isDeviceRecoverable = isRecoverable;
-	}
 	Error(_log, "Device disabled, device '%s' signals error: '%s'", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(errorMsg));
 	trackDevice(leddevice_flow, "Disabled") << "due to error:" << errorMsg;
 	emit isEnabledChanged(_isEnabled);
@@ -183,7 +178,7 @@ void LedDevice::enable()
 
 	if (!_isDeviceReady && open() < 0)
 	{
-			setInError("Failed to open device", _isDeviceRecoverable);
+			setInError("Failed to open device", _isLastErrorRecoverable);
 			retryEnable();
 			return;
 	}
@@ -192,6 +187,8 @@ void LedDevice::enable()
 	{
 		trackDevice(leddevice_flow, "Enabled") << "successfully";
 		stopEnableAttemptsTimer();
+		// A recoverable error from an earlier switch-on must not make a later failure retryable.
+		_isLastErrorRecoverable = false;
 		_isEnabled = true;
 		emit isEnabledChanged(_isEnabled);
 		Info(_log, "LedDevice '%s' enabled", QSTRING_CSTR(_activeDeviceType));
@@ -205,7 +202,7 @@ void LedDevice::enable()
 void LedDevice::retryEnable()
 {
 	trackDevice(leddevice_flow, "Retrying to enable");
-	if (_maxEnableAttempts > 0 && _isDeviceRecoverable)
+	if (_maxEnableAttempts > 0 && _isLastErrorRecoverable)
 	{
 		Debug(_log, "Device's enablement failed - Start retry timer. Retried already done [%d], isEnabled: [%d]", _enableAttempts, _isEnabled);
 		startEnableAttemptsTimer();
@@ -292,7 +289,7 @@ void LedDevice::stopRefreshTimer()
 
 void LedDevice::startEnableAttemptsTimer()
 {
-	if (!_isDeviceRecoverable || _maxEnableAttempts <= 0)
+	if (!_isLastErrorRecoverable || _maxEnableAttempts <= 0)
 	{
 		return;
 	}
@@ -572,6 +569,13 @@ bool LedDevice::switchOn()
 	}
 	emit isOnChanged(_isOn);
 
+	retryEnableAfterSwitchOnError(wasEnabled);
+
+	return _isOn;
+}
+
+void LedDevice::retryEnableAfterSwitchOnError(bool wasEnabled)
+{
 	// A recoverable error while switching on an enabled device (e.g. a network timeout) has
 	// disabled it. Nothing would enable it again, so retry as enable() does on failure.
 	// When called from enable(), enable() schedules the retry itself.
@@ -579,8 +583,6 @@ bool LedDevice::switchOn()
 	{
 		retryEnable();
 	}
-
-	return _isOn;
 }
 
 bool LedDevice::switchOff()
