@@ -49,11 +49,10 @@ void OsxWrapper::stop()
 
 bool OsxWrapper::grab()
 {
-	// The grabber refuses to grab into a null image. Size it only once: the ImageResampler resizes it to the
-	// cropped and decimated output size, which differs from the display size the grabber reports.
+	// The grabber requires a non-null image; the resampler determines the actual output size.
 	if (_screenshot.isNull())
 	{
-		_screenshot.resize(_grabber.getImageWidth(), _grabber.getImageHeight());
+		_screenshot.resize(1, 1);
 	}
 
 	// No frame is available until the capture stream delivers one, and cropping can leave nothing
