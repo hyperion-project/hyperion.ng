@@ -45,6 +45,12 @@ private slots:
 	void capture();
 
 private:
+	///
+	/// Sizes the screenshot image and grabs a frame into it.
+	/// @return True, if a non-empty image was grabbed
+	///
+	bool grab();
+
 	/// The QT timer to generate capture-publish events
 	QTimer _timer;
 
