@@ -16,6 +16,53 @@
 			"default": 1,
 			"propertyOrder": 2
 		},
+		"whiteAlgorithm": {
+			"type": "string",
+			"title": "edt_dev_spec_whiteLedAlgor_title",
+			"enum": [
+				"subtract_minimum",
+				"sub_min_cool_adjust",
+				"sub_min_warm_adjust",
+				"cold_white",
+				"neutral_white",
+				"sub_ktemp_white",
+				"auto",
+				"auto_max",
+				"auto_accurate",
+				"white_off"
+			],
+			"default": "white_off",
+			"options": {
+				"enum_titles": [
+					"edt_dev_enum_subtract_minimum",
+					"edt_dev_enum_sub_min_cool_adjust",
+					"edt_dev_enum_sub_min_warm_adjust",
+					"edt_dev_enum_cold_white",
+					"edt_dev_enum_neutral_white",
+					"edt_dev_enum_sub_ktemp_white",
+					"edt_dev_enum_auto",
+					"edt_dev_enum_auto_max",
+					"edt_dev_enum_auto_accurate",
+					"edt_dev_enum_white_off"
+				],
+				"infoText": "edt_dev_spec_usbrgb_whiteLedAlgor_info"
+			},
+			"propertyOrder": 3
+		},
+		"whiteTemperature": {
+			"type": "integer",
+			"title": "edt_dev_spec_whiteLedKTemp_title",
+			"default": 5000,
+			"append": "edt_append_kelvin",
+			"minimum": 1000,
+			"maximum": 40000,
+			"options": {
+				"dependencies": {
+					"whiteAlgorithm": "sub_ktemp_white"
+				}
+			},
+			"propertyOrder": 4
+		},
 		"brightness": {
 			"type": "integer",
 			"title": "edt_dev_spec_brightness_title",
@@ -23,7 +70,7 @@
 			"maximum": 100,
 			"default": 80,
 			"append": "edt_append_percent",
-			"propertyOrder": 3
+			"propertyOrder": 5
 		},
 		"currentLimitMa": {
 			"type": "integer",
@@ -31,7 +78,7 @@
 			"minimum": 0,
 			"default": 2500,
 			"append": "edt_append_mA",
-			"propertyOrder": 4
+			"propertyOrder": 6
 		},
 		"restoreOriginalState": {
 			"type": "boolean",
@@ -42,7 +89,7 @@
 			"options": {
 				"infoText": "edt_dev_spec_restoreOriginalState_title_info"
 			},
-			"propertyOrder": 5
+			"propertyOrder": 7
 		}
 	},
 	"additionalProperties": true

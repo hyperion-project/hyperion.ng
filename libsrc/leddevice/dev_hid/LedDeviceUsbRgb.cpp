@@ -90,10 +90,15 @@ QJsonObject describe(const UsbRgbController& controller)
 	QJsonArray headers;
 	for (const UsbRgbController::Header& header : controller.headers())
 	{
-		headers.append(QJsonObject{
+		QJsonObject description{
 			{"number", header.number},
 			{"name", header.name},
-			{"maxLeds", header.maxLeds}});
+			{"maxLeds", header.maxLeds}};
+		if (controller.supportsRgbw())
+		{
+			description.insert("maxRgbwLeds", controller.maxLeds(header, UsbRgbController::LedType::Rgbw));
+		}
+		headers.append(description);
 	}
 	return {
 		{"vendor", controller.vendor()},
@@ -211,6 +216,17 @@ bool LedDeviceUsbRgb::init(const QJsonObject& deviceConfig)
 	_currentLimitMa = deviceConfig["currentLimitMa"].toInt(DefaultCurrentLimitMa);
 	_isRestoreOrigState = deviceConfig["restoreOriginalState"].toBool(true);
 
+	const QString whiteAlgorithm = deviceConfig["whiteAlgorithm"].toString("white_off");
+	_whiteAlgorithm = RGBW::stringToWhiteAlgorithm(whiteAlgorithm);
+	_whiteTemperature = qBound(ColorTemperature::MINIMUM, deviceConfig["whiteTemperature"].toInt(ColorTemperature::DEFAULT),
+		ColorTemperature::MAXIMUM);
+	if (_whiteAlgorithm == RGBW::WhiteAlgorithm::INVALID)
+	{
+		setIsRecoverable(false);
+		setInError(QStringLiteral("Unknown white LED algorithm: %1").arg(whiteAlgorithm), false);
+		return false;
+	}
+
 	const int ledCount = getLedCount();
 	if (_header < 1 || _brightness < 0 || _brightness > 100 ||
 		(_currentLimitMa != 0 && _currentLimitMa < UsbRgbController::minimumCurrentLimitMa(ledCount)))
@@ -229,6 +245,33 @@ int LedDeviceUsbRgb::fail(const QString& message, bool isRecoverable)
 	setIsRecoverable(isRecoverable);
 	setInError(message, isRecoverable);
 	return -1;
+}
+
+UsbRgbController::LedType LedDeviceUsbRgb::ledType() const
+{
+	return _whiteAlgorithm == RGBW::WhiteAlgorithm::WHITE_OFF ? UsbRgbController::LedType::Rgb : UsbRgbController::LedType::Rgbw;
+}
+
+bool LedDeviceUsbRgb::sendFrame(const QVector<ColorRgb>& colors)
+{
+	if (ledType() == UsbRgbController::LedType::Rgb)
+	{
+		QVector<ColorRgb> frame = colors;
+		UsbRgbController::scale(frame, _brightness, _currentLimitMa);
+		return _controller->write(frame);
+	}
+
+	// Scaled after the conversion, so that the current estimate includes the white LEDs.
+	QVector<ColorRgbw> frame;
+	frame.reserve(colors.size());
+	for (const ColorRgb& color : colors)
+	{
+		ColorRgbw rgbw;
+		RGBW::Rgb_to_Rgbw(color, &rgbw, _whiteAlgorithm, _whiteTemperature);
+		frame.append(rgbw);
+	}
+	UsbRgbController::scale(frame, _brightness, _currentLimitMa);
+	return _controller->write(frame);
 }
 
 int LedDeviceUsbRgb::open()
@@ -285,10 +328,16 @@ int LedDeviceUsbRgb::open()
 	{
 		return fail(QStringLiteral("%1 has no addressable header %2").arg(board, QString::number(_header)), false);
 	}
-	if (getLedCount() > header->maxLeds)
+	const int maxLeds = _controller->maxLeds(*header, ledType());
+	if (maxLeds == 0)
 	{
-		return fail(QStringLiteral("%1 of %2 takes up to %3 LEDs, not %4")
-			.arg(header->name, board, QString::number(header->maxLeds), QString::number(getLedCount())), false);
+		return fail(QStringLiteral("%1 cannot drive RGBW LEDs, the white LED algorithm must be off").arg(board), false);
+	}
+	if (getLedCount() > maxLeds)
+	{
+		return fail(QStringLiteral("%1 of %2 takes up to %3 %4 LEDs, not %5")
+			.arg(header->name, board, QString::number(maxLeds), UsbRgbController::ledTypeName(ledType()),
+				QString::number(getLedCount())), false);
 	}
 
 	_wasOpened = true;
@@ -319,16 +368,17 @@ bool LedDeviceUsbRgb::powerOn()
 	{
 		return true;
 	}
-	if (!_controller->start(_header, getLedCount(), _isRestoreOrigState) || (!_lastFrame.isEmpty() && !_controller->write(_lastFrame)))
+	if (!_controller->start(_header, getLedCount(), _isRestoreOrigState, ledType()) || (!_lastFrame.isEmpty() && !sendFrame(_lastFrame)))
 	{
 		fail(_controller->lastError());
 		return false;
 	}
 
 	const QString currentLimit = _currentLimitMa == 0 ? QStringLiteral("disabled") : QStringLiteral("%1 mA").arg(_currentLimitMa);
-	Info(_log, "%s %s on %s: %s in per-LED mode, %d LEDs, brightness %d%%, current limit %s",
+	Info(_log, "%s %s on %s: %s in per-LED mode, %d%s LEDs, brightness %d%%, current limit %s",
 		QSTRING_CSTR(_controller->vendor()), QSTRING_CSTR(_controller->board()), QSTRING_CSTR(_devicePath),
-		QSTRING_CSTR(_controller->findHeader(_header)->name), getLedCount(), _brightness, QSTRING_CSTR(currentLimit));
+		QSTRING_CSTR(_controller->findHeader(_header)->name), getLedCount(),
+		ledType() == UsbRgbController::LedType::Rgbw ? " RGBW" : "", _brightness, QSTRING_CSTR(currentLimit));
 	return true;
 }
 
@@ -353,10 +403,8 @@ void LedDeviceUsbRgb::identify(const QJsonObject& params)
 		return;
 	}
 
-	const int ledCount = _controller->findHeader(_header)->maxLeds;
-	QVector<ColorRgb> ruler = UsbRgbController::ruler(ledCount);
-	UsbRgbController::scale(ruler, _brightness, _currentLimitMa);
-	if (!_controller->start(_header, ledCount) || !_controller->write(ruler))
+	const int ledCount = _controller->maxLeds(*_controller->findHeader(_header), ledType());
+	if (!_controller->start(_header, ledCount, true, ledType()) || !sendFrame(UsbRgbController::ruler(ledCount)))
 	{
 		Warning(_log, "Identify failed: %s", QSTRING_CSTR(_controller->lastError()));
 	}
@@ -377,8 +425,7 @@ int LedDeviceUsbRgb::write(const QVector<ColorRgb>& ledValues)
 
 	_lastFrame = ledValues;
 	_lastFrame.resize(getLedCount());
-	UsbRgbController::scale(_lastFrame, _brightness, _currentLimitMa);
-	if (_controller->write(_lastFrame))
+	if (sendFrame(_lastFrame))
 	{
 		return 0;
 	}

@@ -126,12 +126,33 @@ QVector<ColorRgb> colorRamp(int count)
 	return colors;
 }
 
+QVector<ColorRgbw> rgbwRamp(int count)
+{
+	QVector<ColorRgbw> colors;
+	for (int i = 0; i < count; ++i)
+	{
+		colors.append(ColorRgbw{static_cast<uint8_t>(i), static_cast<uint8_t>(i + 100), static_cast<uint8_t>(i + 200),
+			static_cast<uint8_t>(i + 50)});
+	}
+	return colors;
+}
+
 int channelSum(const QVector<ColorRgb>& colors)
 {
 	int sum = 0;
 	for (const ColorRgb& color : colors)
 	{
 		sum += color.red + color.green + color.blue;
+	}
+	return sum;
+}
+
+int channelSum(const QVector<ColorRgbw>& colors)
+{
+	int sum = 0;
+	for (const ColorRgbw& color : colors)
+	{
+		sum += color.red + color.green + color.blue + color.white;
 	}
 	return sum;
 }
@@ -158,6 +179,16 @@ void checkScaling()
 	QVector<ColorRgb> colors{{200, 150, 100}};
 	UsbRgbController::scale(colors, 80, 2500);
 	assert(colors[0].red == 160 && colors[0].green == 120 && colors[0].blue == 80);
+
+	// The white LEDs of an RGBW strip count for the current as well.
+	const QVector<ColorRgbw> rgbwWhite(150, ColorRgbw{255, 255, 255, 255});
+	QVector<ColorRgbw> rgbw = rgbwWhite;
+	UsbRgbController::scale(rgbw, 80, 2500);
+	assert(rgbw.front().red == 49 && rgbw.back().white == 49);
+	assert(channelSum(rgbw) * 20 <= (2500 - UsbRgbController::minimumCurrentLimitMa(150)) * 255);
+	rgbw = rgbwWhite;
+	UsbRgbController::scale(rgbw, 80, 0);
+	assert(rgbw.front().red == 204 && rgbw.front().white == 204);
 
 	const auto ruler = UsbRgbController::ruler(200);
 	assert(ruler.size() == 200);
@@ -198,6 +229,10 @@ void checkMsi()
 		const QScopedPointer<UsbRgbController> controller(UsbRgbController::create(deviceId(0x1462, 0x7C67, 0x0001), hid));
 		assert(controller->probe() && controller->headers().size() == 1);
 		assert(controller->findHeader(2) == nullptr);
+		// Mystic Light cannot drive RGBW strips.
+		assert(!controller->supportsRgbw() && controller->maxLeds(controller->headers()[0], UsbRgbController::LedType::Rgbw) == 0);
+		assert(!controller->start(1, 10, true, UsbRgbController::LedType::Rgbw) && !controller->isStarted());
+		assert(controller->lastError().contains("cannot drive RGBW"));
 	}
 	{
 		const QScopedPointer<UsbRgbController> unknown(UsbRgbController::create(deviceId(0x0DB0, 0x0076), hid));
@@ -385,6 +420,27 @@ void checkGigabyte()
 	assert(sent[2].data == bytes(64, {0xCC, 0x28, 0xFF, 0x00}));
 	assert(sent[3].data == bytes(64, {0xCC, 0x34, 0x12, 0x44, 0x00}));
 	assert(sent[4].data == bytes(64, {0xCC, 0x32, 0x02}));
+
+	// RGBW: 4 bytes per LED, white after the colors in the header's order. 50 LEDs take 200
+	// bytes, 67 RGB LEDs of the controller, so the LED count setting is 256.
+	assert(controller->stop());
+	hid.take();
+	assert(controller->supportsRgbw() && controller->maxLeds(controller->headers()[1], UsbRgbController::LedType::Rgbw) == 768);
+	assert(!controller->start(2, 769, true, UsbRgbController::LedType::Rgbw) && controller->lastError().contains("768 RGBW"));
+	assert(controller->start(2, 50, true, UsbRgbController::LedType::Rgbw));
+	sent = hid.take();
+	assert(sent.size() == 3 && sent[1].data == bytes(64, {0xCC, 0x34, 0x22, 0x44, 0x00}));
+	assert(!controller->write(colorRamp(50)) && hid.take().isEmpty());
+	assert(controller->write(rgbwRamp(50)));
+	sent = hid.take();
+	assert(sent.size() == 4);
+	assert(sent[0].data.mid(0, 10) == bytes(10, {0xCC, 0x59, 0, 0, 57, 0, 100, 200, 50, 1}));
+	// Byte 57 is the green value of LED 14.
+	assert(sent[1].data.mid(0, 9) == bytes(9, {0xCC, 0x59, 57, 0, 57, 114, 214, 64, 15}));
+	// The last packet starts with the white value of LED 42 and ends with one byte of padding.
+	const Report& lastRgbw = sent[3].data;
+	assert(lastRgbw.mid(0, 10) == bytes(10, {0xCC, 0x59, 171, 0, 30, 92, 43, 143, 243, 93}));
+	assert(lastRgbw[5 + 28] == 99 && lastRgbw[5 + 29] == 0);
 
 	// IT5711: four headers, with the calibration of D_LED3 and D_LED4 from a second report.
 	info[11] = 0;

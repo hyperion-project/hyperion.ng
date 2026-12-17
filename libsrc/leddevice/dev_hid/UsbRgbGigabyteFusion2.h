@@ -5,7 +5,8 @@
 
 ///
 /// Gigabyte RGB Fusion 2 USB controllers (ITE IT8297, IT5702, IT5711), as documented by OpenRGB's
-/// RGBFusion2USBController. Drives the D_LED headers in per-LED mode.
+/// RGBFusion2USBController. Drives the D_LED headers in per-LED mode. The controller sends the
+/// color bytes to the strip as they come, so RGBW strips work with 4 bytes per LED.
 ///
 class UsbRgbGigabyteFusion2 : public UsbRgbController
 {
@@ -14,16 +15,21 @@ public:
 
 	static bool supports(const DeviceId& id);
 
+	bool supportsRgbw() const override { return true; }
+
 protected:
 	bool readInfo() override;
 	bool enterDirectMode() override;
 	bool sendColors(const QVector<ColorRgb>& colors) override;
+	bool sendRgbwColors(const QVector<ColorRgbw>& colors) override;
 	bool restore() override;
 
 private:
 	bool command(std::initializer_list<uint8_t> bytes, const char* what);
 	bool readReport(uint8_t command, Report& report, const char* what);
 	bool sendLedCounts(const Report& codes);
+	/// Sends the color bytes of the header, padded to whole RGB LEDs of the controller.
+	bool sendBytes(Report bytes);
 	/// Sets the built-in effect of the header with the given index to static black.
 	bool endHeaderEffect(int index);
 	bool applyEffects();
