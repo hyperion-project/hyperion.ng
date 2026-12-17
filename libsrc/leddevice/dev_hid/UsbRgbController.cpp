@@ -18,6 +18,8 @@ constexpr int FullChannelCurrentMa = 20;
 
 // How long the controller has to answer a request.
 constexpr int ReplyTimeoutMs = 500;
+constexpr int MaxDiscardedReports = 64;
+constexpr int MaxDiscardedReportSize = 65;
 
 struct ControllerClass
 {
@@ -324,6 +326,16 @@ bool UsbRgbController::sendOutput(const Report& report, const char* what)
 		return fail(QStringLiteral("Failed to send %1: %2").arg(QLatin1String(what), _hid.error()));
 	}
 	return true;
+}
+
+void UsbRgbController::discardInput()
+{
+	Report report(MaxDiscardedReportSize);
+	int discarded = 0;
+	while (discarded < MaxDiscardedReports && _hid.read(report, 0) > 0)
+	{
+		++discarded;
+	}
 }
 
 bool UsbRgbController::exchange(const Report& request, Report& reply, const char* what)

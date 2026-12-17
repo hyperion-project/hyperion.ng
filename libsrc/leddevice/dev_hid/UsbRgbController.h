@@ -168,6 +168,9 @@ protected:
 	bool sendOutput(const Report& report, const char* what);
 	/// Sends an output report and reads the controller's input report in reply.
 	bool exchange(const Report& request, Report& reply, const char* what);
+	/// Drops the input reports that wait to be read, so the next read gets the reply to the next request.
+	/// Other programs' requests are answered to every open handle on Windows.
+	void discardInput();
 	/// Keeps the next report back for some time, for commands the controller needs time for.
 	void delayNextReport(int delayMs);
 
