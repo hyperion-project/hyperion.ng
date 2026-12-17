@@ -2622,6 +2622,9 @@ bool LedDevicePhilipsHue::switchOn()
 		return true;
 	}
 
+	// Switched on while enabled, e.g. when a source becomes available again (not from enable())
+	const bool wasEnabled = _isEnabled;
+
 	if (!_isDeviceReady)
 	{
 		emit isOnChanged(_isOn);
@@ -2633,6 +2636,7 @@ bool LedDevicePhilipsHue::switchOn()
 	{
 		Warning(_log, "Failed switching device %s ON", QSTRING_CSTR(_activeDeviceType));
 		emit isOnChanged(_isOn);
+		retryEnableAfterSwitchOnError(wasEnabled);
 		return false;
 	}
 
@@ -2666,6 +2670,7 @@ bool LedDevicePhilipsHue::switchOn()
 	}
 
 	emit isOnChanged(_isOn);
+	retryEnableAfterSwitchOnError(wasEnabled);
 	return _isOn;
 }
 
