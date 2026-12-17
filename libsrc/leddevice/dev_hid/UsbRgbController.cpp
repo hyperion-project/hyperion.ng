@@ -52,6 +52,76 @@ const ControllerClass* findControllerClass(const UsbRgbController::DeviceId& id)
 	}
 	return nullptr;
 }
+
+int channelSum(const ColorRgb& color)
+{
+	return color.red + color.green + color.blue;
+}
+
+int channelSum(const ColorRgbw& color)
+{
+	return color.red + color.green + color.blue + color.white;
+}
+
+uint8_t scaled(uint8_t value, qint64 numerator, qint64 denominator)
+{
+	return static_cast<uint8_t>(value * numerator / denominator);
+}
+
+void scaleColor(ColorRgb& color, qint64 numerator, qint64 denominator)
+{
+	color.red = scaled(color.red, numerator, denominator);
+	color.green = scaled(color.green, numerator, denominator);
+	color.blue = scaled(color.blue, numerator, denominator);
+}
+
+void scaleColor(ColorRgbw& color, qint64 numerator, qint64 denominator)
+{
+	color.red = scaled(color.red, numerator, denominator);
+	color.green = scaled(color.green, numerator, denominator);
+	color.blue = scaled(color.blue, numerator, denominator);
+	color.white = scaled(color.white, numerator, denominator);
+}
+
+template<typename Color>
+void scaleColors(QVector<Color>& colors, int brightness, int currentLimitMa)
+{
+	qint64 numerator = brightness;
+	qint64 denominator = 100;
+	if (currentLimitMa > 0)
+	{
+		qint64 sum = 0;
+		for (const Color& color : std::as_const(colors))
+		{
+			sum += channelSum(color);
+		}
+
+		// Black LEDs still draw standby current. A wide budget also handles large external supplies.
+		const qint64 channelBudget = (qint64{currentLimitMa} - UsbRgbController::minimumCurrentLimitMa(static_cast<int>(colors.size())))
+			* 255 / FullChannelCurrentMa;
+		if (sum > 0 && brightness * sum > 100 * channelBudget)
+		{
+			numerator = qMax(channelBudget, qint64{0});
+			denominator = sum;
+		}
+	}
+	if (numerator == denominator)
+	{
+		return;
+	}
+	for (Color& color : colors)
+	{
+		scaleColor(color, numerator, denominator);
+	}
+}
+
+template<typename Color>
+QVector<Color> fitted(const QVector<Color>& colors, int ledCount, const Color& black)
+{
+	QVector<Color> frame = colors.mid(0, ledCount);
+	frame.insert(frame.size(), ledCount - frame.size(), black);
+	return frame;
+}
 }
 
 UsbRgbController::UsbRgbController(Hid& hid, const QString& vendor, int reportGapMs)
@@ -99,7 +169,22 @@ const UsbRgbController::Header* UsbRgbController::findHeader(int number) const
 	return nullptr;
 }
 
-bool UsbRgbController::start(int header, int ledCount, bool restoreLater)
+QString UsbRgbController::ledTypeName(LedType ledType)
+{
+	return ledType == LedType::Rgbw ? QStringLiteral("RGBW") : QStringLiteral("RGB");
+}
+
+int UsbRgbController::maxLeds(const Header& header, LedType ledType) const
+{
+	if (ledType == LedType::Rgb)
+	{
+		return header.maxLeds;
+	}
+	// The controller sends the bytes of its RGB LEDs, an RGBW strip takes them 4 at a time.
+	return supportsRgbw() ? header.maxLeds * RgbBytes / RgbwBytes : 0;
+}
+
+bool UsbRgbController::start(int header, int ledCount, bool restoreLater, LedType ledType)
 {
 	if (_started)
 	{
@@ -111,13 +196,19 @@ bool UsbRgbController::start(int header, int ledCount, bool restoreLater)
 	{
 		return fail(QStringLiteral("%1 has no addressable header %2").arg(_board, QString::number(header)));
 	}
-	if (ledCount < 1 || ledCount > found->maxLeds)
+	const int max = maxLeds(*found, ledType);
+	if (max == 0)
 	{
-		return fail(QStringLiteral("%1 takes 1 to %2 LEDs, not %3")
-			.arg(found->name, QString::number(found->maxLeds), QString::number(ledCount)));
+		return fail(QStringLiteral("%1 controllers cannot drive RGBW LEDs").arg(_vendor));
+	}
+	if (ledCount < 1 || ledCount > max)
+	{
+		return fail(QStringLiteral("%1 takes 1 to %2 %3 LEDs, not %4")
+			.arg(found->name, QString::number(max), ledTypeName(ledType), QString::number(ledCount)));
 	}
 	_header = *found;
 	_ledCount = ledCount;
+	_ledType = ledType;
 	_restoreLater = restoreLater;
 	_started = enterDirectMode();
 	return _started;
@@ -125,17 +216,25 @@ bool UsbRgbController::start(int header, int ledCount, bool restoreLater)
 
 bool UsbRgbController::write(const QVector<ColorRgb>& colors)
 {
-	if (!_started)
+	if (!_started || _ledType != LedType::Rgb)
 	{
-		return fail(QStringLiteral("Per-LED mode is not selected"));
+		return fail(QStringLiteral("Per-LED mode for RGB LEDs is not selected"));
 	}
-	if (colors.size() == _ledCount)
+	return sendColors(colors.size() == _ledCount ? colors : fitted(colors, _ledCount, ColorRgb{0, 0, 0}));
+}
+
+bool UsbRgbController::write(const QVector<ColorRgbw>& colors)
+{
+	if (!_started || _ledType != LedType::Rgbw)
 	{
-		return sendColors(colors);
+		return fail(QStringLiteral("Per-LED mode for RGBW LEDs is not selected"));
 	}
-	QVector<ColorRgb> frame = colors.mid(0, _ledCount);
-	frame.insert(frame.size(), _ledCount - frame.size(), ColorRgb{0, 0, 0});
-	return sendColors(frame);
+	return sendRgbwColors(colors.size() == _ledCount ? colors : fitted(colors, _ledCount, ColorRgbw{0, 0, 0, 0}));
+}
+
+bool UsbRgbController::sendRgbwColors(const QVector<ColorRgbw>& /*colors*/)
+{
+	return fail(QStringLiteral("%1 controllers cannot drive RGBW LEDs").arg(_vendor));
 }
 
 bool UsbRgbController::stop()
@@ -247,9 +346,9 @@ bool UsbRgbController::exchange(const Report& request, Report& reply, const char
 
 void UsbRgbController::putColors(Report& out, int offset, const QVector<ColorRgb>& colors, int first, int count, ChannelOrder order)
 {
-	Q_ASSERT(offset + count * 3 <= out.size() && first + count <= colors.size());
+	Q_ASSERT(offset + count * RgbBytes <= out.size() && first + count <= colors.size());
 	uint8_t* bytes = out.data() + offset;
-	for (int i = first; i < first + count; ++i, bytes += 3)
+	for (int i = first; i < first + count; ++i, bytes += RgbBytes)
 	{
 		const ColorRgb& color = colors.at(i);
 		bytes[order.red] = color.red;
@@ -258,37 +357,28 @@ void UsbRgbController::putColors(Report& out, int offset, const QVector<ColorRgb
 	}
 }
 
+void UsbRgbController::putColors(Report& out, int offset, const QVector<ColorRgbw>& colors, int first, int count, ChannelOrder order)
+{
+	Q_ASSERT(offset + count * RgbwBytes <= out.size() && first + count <= colors.size());
+	uint8_t* bytes = out.data() + offset;
+	for (int i = first; i < first + count; ++i, bytes += RgbwBytes)
+	{
+		const ColorRgbw& color = colors.at(i);
+		bytes[order.red] = color.red;
+		bytes[order.green] = color.green;
+		bytes[order.blue] = color.blue;
+		bytes[RgbBytes] = color.white;
+	}
+}
+
 void UsbRgbController::scale(QVector<ColorRgb>& colors, int brightness, int currentLimitMa)
 {
-	qint64 numerator = brightness;
-	qint64 denominator = 100;
-	if (currentLimitMa > 0)
-	{
-		qint64 channelSum = 0;
-		for (const ColorRgb& color : std::as_const(colors))
-		{
-			channelSum += color.red + color.green + color.blue;
-		}
+	scaleColors(colors, brightness, currentLimitMa);
+}
 
-		// Black LEDs still draw standby current. A wide budget also handles large external supplies.
-		const qint64 channelBudget = (qint64{currentLimitMa} - minimumCurrentLimitMa(static_cast<int>(colors.size())))
-			* 255 / FullChannelCurrentMa;
-		if (channelSum > 0 && brightness * channelSum > 100 * channelBudget)
-		{
-			numerator = qMax(channelBudget, qint64{0});
-			denominator = channelSum;
-		}
-	}
-	if (numerator == denominator)
-	{
-		return;
-	}
-	for (ColorRgb& color : colors)
-	{
-		color.red = static_cast<uint8_t>(color.red * numerator / denominator);
-		color.green = static_cast<uint8_t>(color.green * numerator / denominator);
-		color.blue = static_cast<uint8_t>(color.blue * numerator / denominator);
-	}
+void UsbRgbController::scale(QVector<ColorRgbw>& colors, int brightness, int currentLimitMa)
+{
+	scaleColors(colors, brightness, currentLimitMa);
 }
 
 int UsbRgbController::minimumCurrentLimitMa(int ledCount)

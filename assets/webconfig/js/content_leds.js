@@ -1782,6 +1782,10 @@ $(document).ready(function () {
         case "udpraw":
           validateUdpRawLedCount(hardwareLedCount);
           break;
+        case "usbrgb":
+          updateUsbRgbHeaders();
+          validateUsbRgbLedCount(hardwareLedCount);
+          break;
         default:
       }
     });
@@ -2783,7 +2787,7 @@ function updateUsbRgbHeaders() {
   }
 
   const numbers = controller.headers.map(header => header.number);
-  const titles = controller.headers.map(header => $.i18n('edt_dev_spec_usbrgb_header_option', header.name, header.maxLeds));
+  const titles = controller.headers.map(header => $.i18n('edt_dev_spec_usbrgb_header_option', header.name, usbRgbMaxLeds(header) ?? header.maxLeds));
   let header = selectedUsbRgbHeader();
   if (!numbers.includes(header)) {
     // Only a configured header is worth a warning, not the default of a new device.
@@ -2796,10 +2800,27 @@ function updateUsbRgbHeaders() {
   updateJsonEditorSelection(conf_editor, 'root.specificOptions', 'header', {}, numbers.map(String), titles, String(header));
 }
 
+// The most LEDs of the configured type on a header, undefined if the controller cannot drive them.
+function usbRgbMaxLeds(header) {
+  const whiteAlgorithm = conf_editor.getEditor("root.specificOptions.whiteAlgorithm")?.getValue();
+  return !whiteAlgorithm || whiteAlgorithm === "white_off" ? header.maxLeds : header.maxRgbwLeds;
+}
+
 function validateUsbRgbLedCount(hardwareLedCount) {
-  const header = selectedUsbRgbHeader();
-  const maxLedCount = selectedUsbRgbController()?.headers?.find(candidate => candidate.number === header)?.maxLeds;
-  if (maxLedCount && hardwareLedCount > maxLedCount) {
+  const controller = selectedUsbRgbController();
+  const header = controller?.headers?.find(candidate => candidate.number === selectedUsbRgbHeader());
+  if (!header) {
+    return;
+  }
+  const maxLedCount = usbRgbMaxLeds(header);
+  if (maxLedCount === undefined) {
+    // Setting the algorithm back runs this check again, for RGB LEDs.
+    showInfoDialog('warning', $.i18n("conf_leds_config_warning"),
+      $.i18n('edt_dev_spec_usbrgb_rgbw_unsupported', [controller.vendor, controller.board].filter(Boolean).join(" "), $.i18n('edt_dev_enum_white_off')));
+    conf_editor.getEditor("root.specificOptions.whiteAlgorithm").setValue("white_off");
+    return;
+  }
+  if (hardwareLedCount > maxLedCount) {
     showInfoDialog('warning', $.i18n("conf_leds_config_warning"), $.i18n('conf_leds_error_hwled_gt_maxled', hardwareLedCount, maxLedCount, maxLedCount));
     conf_editor.getEditor("root.generalOptions.hardwareLedCount").setValue(maxLedCount);
   }
