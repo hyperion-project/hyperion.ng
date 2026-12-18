@@ -10,9 +10,6 @@
 #include <QThread>
 #include <QVariantMap>
 
-// hyperion include
-#include <hyperion/Hyperion.h>
-
 #include <hyperion/ColorAdjustment.h>
 #include <hyperion/ImageProcessor.h>
 
@@ -22,7 +19,7 @@
 #include <utils/GlobalSignals.h>
 #include <utils/JsonUtils.h>
 #include <utils/Logger.h>
-#include <utils/hyperion.h>
+#include <hyperion/HyperionUtils.h>
 
 // LedDevice includes
 #include <leddevice/LedDeviceWrapper.h>
@@ -60,7 +57,7 @@ namespace
 } // End of constants
 
 Hyperion::Hyperion(quint8 instance, QObject* parent)
-    : QObject(parent)
+    : IHyperion(parent)
     , _instIndex(instance)
     , _settingsManager(nullptr)
     , _componentRegister(nullptr)
@@ -621,6 +618,11 @@ int Hyperion::getCurrentPriority() const
 bool Hyperion::isCurrentPriority(int priority) const
 {
 	return getCurrentPriority() == priority;
+}
+
+bool Hyperion::getLedScanParameters(size_t led, double& hscanBegin, double& hscanEnd, double& vscanBegin, double& vscanEnd) const
+{
+	return !_imageProcessor.isNull() && _imageProcessor->getScanParameters(led, hscanBegin, hscanEnd, vscanBegin, vscanEnd);
 }
 
 QList<int> Hyperion::getActivePriorities() const

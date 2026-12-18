@@ -10,7 +10,6 @@ add_library(protoclient
 )
 
 target_link_libraries(protoclient
-	hyperion
 	hyperion-utils
 	ProtoBuf
 	Qt${QT_VERSION_MAJOR}::Gui
@@ -24,7 +23,6 @@ add_library(protoserver
 )
 
 target_link_libraries(protoserver
-	hyperion
 	hyperion-utils
 	protoclient
 	Qt${QT_VERSION_MAJOR}::Gui

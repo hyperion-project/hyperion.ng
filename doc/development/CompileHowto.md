@@ -152,7 +152,7 @@ brew install git qt ninja python3 cmake libusb openssl@3 libftdi pkg-config
 We assume a 64bit Windows 11. Install the following:
 - [Git](https://git-scm.com/downloads) (Check: Add to PATH)
 - [CMake (Windows Installer)](https://cmake.org/download/) (Check: Add to PATH)
-- [Visual Studio 2022 Community Edition](https://visualstudio.microsoft.com/downloads/#visual-studio-community-2022)
+- [Visual Studio Community Edition](https://visualstudio.microsoft.com/de/vs/community/)
   - Select 'Desktop development with C++'
   - On the right, just select:
     - for x64 architecture: `MSVC v143 VS 2022 C++ x64/x86-Buildtools`, `C++ ATL for latest v143 build tools (x86 & x64)`
@@ -160,8 +160,8 @@ We assume a 64bit Windows 11. Install the following:
     - and latest `Windows 11 SDK`.
   - Everything else is not needed.
 - [Win64 OpenSSL](https://slproweb.com/products/Win32OpenSSL.html)
-  - for x64 architecture: [direct link](https://slproweb.com/download/Win64OpenSSL-3_5_1.exe)
-  - for ARM64 architecture: [direct link](https://slproweb.com/download/Win64ARMOpenSSL-3_5_1.exe)
+  - for x64 architecture: [direct link](https://slproweb.com/download/Win64OpenSSL-4_1_0.exe)
+  - for ARM64 architecture: [direct link](https://slproweb.com/download/Win64ARMOpenSSL-4_1_0.exe)
 - [Python 3 Windows installer (64-bit or ARM64)](https://www.python.org/downloads/windows/) (Check: Add to PATH and Debug Symbols)
   - Open a console window and execute `pip install aqtinstall`.
   - Now we can download Qt to _C:\Qt_:
@@ -169,12 +169,12 @@ We assume a 64bit Windows 11. Install the following:
     - for ARM64 architecture: `mkdir c:\Qt && aqt install-qt -O c:\Qt windows_arm64 desktop 6.8.3 win64_msvc2022_arm64 -m qtserialport qtwebsockets`
 - [libjpeg-turbo SDK for Visual C++](https://github.com/libjpeg-turbo/libjpeg-turbo)
   - Download the latest installer and install to its default location `C:\libjpeg-turbo64`:
-    - for x64 architecture: [direct link](https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.1/libjpeg-turbo-3.1.1-vc-x64.exe)
-    - for ARM64 architecture: [direct link](https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.1.1/libjpeg-turbo-3.1.1-vc-arm64.exe)
+    - for x64 architecture: [direct link](https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.1/libjpeg-turbo-3.2.1-vc-x64.exe)
+    - for ARM64 architecture: [direct link](https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/3.2.1/libjpeg-turbo-3.2.1-vc-arm64.exe)
 
 ###  Optional:
 - For package creation:
-  - [Inno Setup 6.x](https://jrsoftware.org/isinfo.php) ([direct link](https://jrsoftware.org/download.php/is.exe?site=1))
+  - [Inno Setup 7.x](https://jrsoftware.org/inno-setup/downloads)
 
 # Compiling and installing Hyperion
 
@@ -211,7 +211,7 @@ bin/hyperiond
 
 In case you would like to build with a dedicated Qt version, Either supply ``QTDIR`` as ``-DQTDIR=<path>`` to CMake or set an environment variable ``QTDIR`` pointing to the Qt installation.
 
-On Windows MSVC2022 set it via the CMakeSettings.json:
+On e.g. Windows MSVC2022 set it via the CMakeSettings.json:
 ```posh
   "configurations": [
     {

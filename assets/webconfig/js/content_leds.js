@@ -452,7 +452,7 @@ function createClassicLeds() {
     pttlv: parseInt($("#ip_cl_ptlv").val()) / 100,
     pttrh: parseInt($("#ip_cl_ptrh").val()) / 100,
     pttrv: parseInt($("#ip_cl_ptrv").val()) / 100,
-  }
+  };
 
   const frameLeds = createClassicLedLayout(params);
   const blackLeds = count => Array.from({ length: count }, () => ({ hmin: 0, hmax: 0, vmin: 0, vmax: 0 }));

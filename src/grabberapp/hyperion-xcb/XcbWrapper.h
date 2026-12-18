@@ -5,7 +5,7 @@
 
 // Hyperion-Xcb includes
 #include <grabber/xcb/XcbGrabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 //Utils includes
 #include <utils/VideoMode.h>

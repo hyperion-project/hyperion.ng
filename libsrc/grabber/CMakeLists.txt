@@ -1,3 +1,4 @@
+add_subdirectory(base)
 
 add_library(grabber
 	${CMAKE_SOURCE_DIR}/include/grabber/GrabberTrace.h
@@ -13,7 +14,6 @@ target_include_directories(grabber
 	PUBLIC
 		${CMAKE_SOURCE_DIR}/include
 )
-
 
 if(ENABLE_AMLOGIC)
 	add_subdirectory(amlogic)

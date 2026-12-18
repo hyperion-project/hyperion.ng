@@ -41,7 +41,7 @@
 #include <utils/ErrorManager.h>
 
 #include <db/DBConfigManager.h>
-#include <../../include/db/AuthTable.h>
+#include <db/AuthTable.h>
 
 #include "detectProcess.h"
 

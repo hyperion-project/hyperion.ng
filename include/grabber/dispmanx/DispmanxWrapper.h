@@ -2,7 +2,7 @@
 
 // Utils includes
 #include <utils/ColorRgba.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 #include <grabber/dispmanx/DispmanxFrameGrabber.h>
 
 ///

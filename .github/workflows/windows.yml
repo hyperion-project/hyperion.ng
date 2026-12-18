@@ -46,20 +46,25 @@ jobs:
           fetch-depth: 0  # Ensures all tags are fetched
 
       - name: 🔧 Prepare
-        shell: bash
-        run: |
-          tr -d '\n' < .version > temp && mv temp .version
-          if [[ "${{ inputs.event_name }}" == "pull_request" ]]; then
-            echo -n "+PR${{ inputs.pull_request_number }}" >> .version
-          elif [[ "${{ inputs.nightly }}" = true ]]; then
-            echo -n "+nightly$(date '+%Y%m%d')" >> .version
-          fi
-
-      - name: 🔍 Read Qt version
-        id: deps
+        id: prepare
         shell: pwsh
         run: |
-          $qt = (Get-Content PreBuiltSpecs.json -Raw | ConvertFrom-Json).hashes.windows.'${{ matrix.os.architecture }}'.qt_version
+          $version = (Get-Content .version -Raw) -replace '[\r\n]', ''
+          if ('${{ inputs.event_name }}' -eq 'pull_request') {
+            $version += '+PR${{ inputs.pull_request_number }}'
+          }
+          elseif ('${{ inputs.nightly }}' -eq 'true') {
+            $version += "+nightly$(Get-Date -Format yyyyMMdd)"
+          }
+
+          Set-Content .version $version -NoNewline
+
+          $specs = Get-Content PreBuiltSpecs.json -Raw | ConvertFrom-Json
+          $qt    = $specs.hashes.windows.'${{ matrix.os.architecture }}'.qt_version
+          if (-not $qt) {
+            throw "No qt_version for windows/${{ matrix.os.architecture }} in PreBuiltSpecs.json"
+          }
+
           "qt_version=$qt" >> $env:GITHUB_OUTPUT
 
       - name: 📥 Install Python
@@ -68,10 +73,10 @@ jobs:
           python-version: '3.14'
           architecture: ${{ matrix.os.architecture }}
 
-      - name: 📥 Install Qt ${{ steps.deps.outputs.qt_version }}
+      - name: 📥 Install Qt ${{ steps.prepare.outputs.qt_version }}
         uses: jurplel/install-qt-action@v4
         with:
-          version: ${{ steps.deps.outputs.qt_version }}
+          version: ${{ steps.prepare.outputs.qt_version }}
           target: 'desktop'
           modules: 'qtserialport qtwebsockets'
           cache: 'true'
@@ -89,47 +94,38 @@ jobs:
         with:
           arch: ${{ matrix.os.architecture }}
 
-      - name: Download/Install Inno Setup
+      - name: 🛠️ Install Inno Setup 7
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INNO_VERSION: '7.1.1'
         run: |
-          echo "Checking pre-installation..."
+          $tag  = 'is-' + $env:INNO_VERSION.Replace('.', '_')
+          $file = "innosetup-$($env:INNO_VERSION)-x64.exe"
+          $path = Join-Path $env:RUNNER_TEMP $file
 
-          set "ISCC_PATH=%programfiles(x86)%\Inno Setup 6\ISCC.exe"
+          gh release download $tag --repo jrsoftware/issrc --pattern $file --dir $env:RUNNER_TEMP --clobber
+          if ($LASTEXITCODE) { throw "Download of $file failed (tag $tag)" }
 
-          if exist "%ISCC_PATH%" (
-            echo ::warning::Inno Setup is already installed
-            exit /b 0
-          )
+          gh release verify-asset $tag $path --repo jrsoftware/issrc
+          if ($LASTEXITCODE) { throw "Attestation check of $file failed" }
 
-          echo "Downloading Inno Setup..."
+          $p = Start-Process $path -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/ALLUSERS'
+          if ($p.ExitCode) { throw "Installer exited with $($p.ExitCode)" }
 
-          set "_url_=https://jrsoftware.org/download.php/is.exe?site=1"
-          set "_file_=innosetup.exe"
-
-          curl -L -o "%tmp%\%_file_%" "%_url_%"
-
-          echo "Installing Inno Setup..."
-          "%tmp%\%_file_%" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
-
-          if not exist "%ISCC_PATH%" (
-            echo "::error::Inno Setup installation failed"
-            exit 1
-          )
-
-          echo "Inno Setup installed successfully!"
-        shell: cmd
+          $dir = Join-Path $env:ProgramFiles 'Inno Setup 7'
+          if (-not (Test-Path "$dir\ISCC.exe")) { throw "ISCC.exe not found in $dir" }
+          $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          & "$dir\ISCC.exe" --version
 
       - name: 👷 Build
         shell: cmd
-        run: |
-           cmake --preset windows-${{ env.BUILD_TYPE }} -DUSE_PRE_BUILT_DEPS=ON
-           cmake --build --preset windows-${{ env.BUILD_TYPE }} --target package
+        run: cmake --workflow --preset windows-${{ env.BUILD_TYPE }}-ci
         env:
           BUILD_TYPE: ${{ inputs.event_name == 'pull_request' && 'relwithdebinfo' || 'release' }}
 
       - name: 🧪 Test
         uses: ./.github/actions/test-package
-        with:
-          packages_dir: build
 
       - name: 📦 Upload
         if: ${{ inputs.publish || inputs.event_name == 'pull_request' }}

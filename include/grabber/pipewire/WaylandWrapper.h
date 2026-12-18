@@ -1,6 +1,6 @@
 #pragma once
 
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 #include <grabber/pipewire/WaylandGrabber.h>
 
 ///

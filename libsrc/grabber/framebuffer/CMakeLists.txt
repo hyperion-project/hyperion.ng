@@ -6,5 +6,5 @@ add_library(framebuffer-grabber
 )
 
 target_link_libraries(framebuffer-grabber
-	hyperion
+	grabber-base
 )

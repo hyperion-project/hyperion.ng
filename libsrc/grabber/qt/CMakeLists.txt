@@ -6,5 +6,5 @@ add_library(qt-grabber
 )
 
 target_link_libraries(qt-grabber
-	hyperion
+	grabber-base
 )

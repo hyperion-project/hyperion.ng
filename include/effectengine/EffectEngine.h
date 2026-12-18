@@ -17,10 +17,11 @@
 #include <effectengine/ActiveEffectDefinition.h>
 #include <utils/Logger.h>
 
-#include <hyperion/LinearColorSmoothing.h>
+#include <hyperion/PriorityMuxer.h>
+#include <hyperion/SmoothingConfigID.h>
 
 // pre-declaration
-class Hyperion;
+class IHyperion;
 class Effect;
 class EffectFileHandler;
 
@@ -29,7 +30,7 @@ class EffectEngine : public QObject
 	Q_OBJECT
 
 public:
-	explicit EffectEngine(const QSharedPointer<Hyperion>& hyperionInstance);
+	explicit EffectEngine(const QSharedPointer<IHyperion>& hyperionInstance);
 	~EffectEngine() override;
 
 	QList<EffectDefinition> getEffects() const { return _availableEffects; }
@@ -103,7 +104,7 @@ private:
 
 private:
 	/// Hyperion instance pointer
-	QWeakPointer<Hyperion> _hyperionWeak;
+	QWeakPointer<IHyperion> _hyperionWeak;
 
 	QList<EffectDefinition> _availableEffects;
 
