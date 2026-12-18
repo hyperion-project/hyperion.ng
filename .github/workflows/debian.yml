@@ -69,7 +69,7 @@ jobs:
             echo "use_qemu=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Set up QEMU
+      - name: 🛠️ Set up QEMU
         if: ${{ steps.prepare.outputs.use_qemu == 'true' }}
         uses: docker/setup-qemu-action@v3
 

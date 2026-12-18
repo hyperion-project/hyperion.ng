@@ -198,6 +198,14 @@ if(ENABLE_DEV_FTDI)
 		)
 	endif()
 
+	if(EXISTS "${BINARY_DIR}/src/ftdi_version_i.h")
+		file(STRINGS "${BINARY_DIR}/src/ftdi_version_i.h" version_str REGEX "#define FTDI_[A-Z]+_VERSION [0-9]+")
+		string(REGEX REPLACE ".*#define FTDI_MAJOR_VERSION ([0-9]+).*" "\\1" major "${version_str}")
+		string(REGEX REPLACE ".*#define FTDI_MINOR_VERSION ([0-9]+).*" "\\1" minor "${version_str}")
+		string(REGEX REPLACE ".*#define FTDI_MICRO_VERSION ([0-9]+).*" "\\1" micro "${version_str}")
+		set(LibFTDI1_VERSION "${major}.${minor}.${micro}")
+	endif()
+
 	if(TARGET libftdi AND LibFTDI1_VERSION)
 		define_property(TARGET PROPERTY LIBFTDI_VERSION_PROPERTY
 			BRIEF_DOCS "Custom libftdi version target property."
