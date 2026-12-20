@@ -765,6 +765,8 @@
   "edt_dev_spec_usbrgb_header_option": "$1 (bis zu $2 LEDs)",
   "edt_dev_spec_usbrgb_header_title": "Adressierbarer RGB-Header",
   "edt_dev_spec_usbrgb_header_unavailable": "$1 hat keinen adressierbaren Header $2. Stattdessen wird der Header $3 ausgewählt.",
+  "edt_dev_spec_usbrgb_rgbw_unsupported": "$1 kann keine RGBW-LEDs ansteuern. Der Algorithmus für weiße LEDs wird wieder auf „$2“ zurückgesetzt.",
+  "edt_dev_spec_usbrgb_whiteLedAlgor_info": "Bei RGBW-Streifen, wie beispielsweise vielen Modellen mit SK6812-Chips: Wie sind die weißen LEDs eingestellt? „White off“ gilt für RGB-Streifen. Nur Gigabyte-Controller können RGBW-Streifen ansteuern.",
   "edt_dev_spec_useAPIv2_title": "Benutze API v2",
   "edt_dev_spec_useEntertainmentAPI_title": "Hue Entertainment API verwenden",
   "edt_dev_spec_useOrbSmoothing_title": "Nutze Orb Glättung",
