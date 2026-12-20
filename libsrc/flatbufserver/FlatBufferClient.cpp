@@ -236,20 +236,34 @@ void FlatBufferClient::handleImageCommand(const hyperionnet::Image *image)
 				return;
 			}
 
-			// Combine Y and UV into one contiguous buffer (reuse class member buffer)
 			size_t const y_size = data_y->size();
 			size_t const uv_size = data_uv->size();
+			int32_t const stride_y = img->stride_y() > 0 ? img->stride_y() : width;
 
-			size_t const required_size = y_size + uv_size;
-			if (_combinedNv12Buffer.capacity() < required_size)
+			// Expected plane sizes, computed in 64 bits so that the products cannot overflow.
+			// The resampler reads height rows of Y and (height + 1) / 2 rows of interleaved U/V, stride_y bytes apart.
+			// In the last U/V row it reads the U/V pairs for the full width (an odd width needs one byte more than width).
+			uint64_t const y_needed = static_cast<uint64_t>(stride_y) * static_cast<uint64_t>(height);
+			uint64_t const uv_rows = (static_cast<uint64_t>(height) + 1) / 2;
+			uint64_t const uv_pairs_bytes = (static_cast<uint64_t>(width) + 1) & ~static_cast<uint64_t>(1);
+			uint64_t const uv_last_row = (static_cast<uint64_t>(stride_y) > uv_pairs_bytes) ? static_cast<uint64_t>(stride_y) : uv_pairs_bytes;
+			uint64_t const uv_needed = static_cast<uint64_t>(stride_y) * (uv_rows - 1) + uv_last_row;
+
+			if (stride_y < width || y_size != y_needed || uv_size < uv_needed)
 			{
-				_combinedNv12Buffer.reserve(required_size);
+				qCDebug(flatbuffer_server_client_flow) << "Received NV12 image command with inconsistent stride or size by client" << QString("%1@%2").arg(_origin, _clientAddress);
+				sendErrorReply("Inconsistent stride or size for NV12 image data");
+				return;
+			}
+
+			// Combine Y and UV into one contiguous buffer (reuse class member buffer)
+			size_t const required_size = y_size + uv_size;
+			if (_combinedNv12Buffer.size() < required_size)
+			{
+				_combinedNv12Buffer.resize(required_size);
 			}
 			std::memcpy(_combinedNv12Buffer.data(), data_y->data(), y_size);
 			std::memcpy(_combinedNv12Buffer.data() + y_size, data_uv->data(), uv_size);
-
-			// Determine stride for Y
-			int32_t const stride_y = img->stride_y() > 0 ? img->stride_y() : width;
 
 			// Resize only when needed
 			if (_imageOutputBuffer.width() != width || _imageOutputBuffer.height() != height)
