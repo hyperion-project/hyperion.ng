@@ -188,8 +188,10 @@ void ProtoClientConnection::handleImageCommand(const proto::ImageRequest &messag
 	}
 
 	// check consistency of the size of the received data
-	int channelCount = (int)imageData.size()/(width*height);
-	if (channelCount != 3 && channelCount != 4)
+	auto dataSize = imageData.size();
+	uint64_t const pixels = static_cast<uint64_t>(width) * static_cast<uint64_t>(height);
+	int const bytesPerPixel = (pixels > 0 && dataSize % pixels == 0) ? static_cast<int>(dataSize / pixels) : 0;
+	if (bytesPerPixel != 3 && bytesPerPixel != 4)
 	{
 		qCDebug(proto_server_client_flow) << "Received image command with invalid size of image data from client" << QString("PROTO1@%2").arg( _clientAddress);
 		sendErrorReply("Size of image data does not match with the width and height");
@@ -198,12 +200,12 @@ void ProtoClientConnection::handleImageCommand(const proto::ImageRequest &messag
 
 	// create ImageRgb
 	Image<ColorRgb> imageRGB(width, height);
-	if (channelCount == 3)
+	if (bytesPerPixel == 3)
 	{
 		memmove(imageRGB.memptr(), imageData.c_str(), imageData.size());
 	}
 
-	if (channelCount == 4)
+	if (bytesPerPixel == 4)
 	{
 		for (int source=0, destination=0; source < width * height * static_cast<int>(sizeof(ColorRgb)); source+=sizeof(ColorRgb), destination+=sizeof(ColorRgba))
 		{

@@ -188,7 +188,10 @@ bool API::setImage(ImageCmdData &data, hyperion::Components comp, QString &reply
 	else
 	{
 		// check consistency of the size of the received data
-		if (static_cast<size_t>(data.data.size()) != static_cast<size_t>(data.width) * static_cast<size_t>(data.height) * 3)
+		auto dataSize = data.data.size();
+		uint64_t const pixels = static_cast<uint64_t>(data.width) * static_cast<uint64_t>(data.height);
+		int const bytesPerPixel = (pixels > 0 && dataSize % pixels == 0) ? static_cast<int>(dataSize / pixels) : 0;
+		if (bytesPerPixel != 3)
 		{
 			replyMsg = "Size of image data does not match with the width and height";
 			return false;

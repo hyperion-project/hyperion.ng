@@ -202,7 +202,8 @@ void FlatBufferClient::handleImageCommand(const hyperionnet::Image *image)
 
 		// Check consistency of image data size
 		auto dataSize = data->size();
-		int const bytesPerPixel = dataSize / (width * height);
+		uint64_t const pixels = static_cast<uint64_t>(width) * static_cast<uint64_t>(height);
+		int const bytesPerPixel = (pixels > 0 && dataSize % pixels == 0) ? static_cast<int>(dataSize / pixels) : 0;
 		if (bytesPerPixel != 3 && bytesPerPixel != 4)
 		{
 			qCDebug(flatbuffer_server_client_flow) << "Received RAW image command where the size of image data does not match with the width and height provided by client" << QString("%1@%2").arg(_origin, _clientAddress) << "";
