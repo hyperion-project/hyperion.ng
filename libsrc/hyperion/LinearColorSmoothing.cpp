@@ -212,6 +212,15 @@ void LinearColorSmoothing::handlePriorityUpdate(int priority)
 
 int LinearColorSmoothing::write(const QVector<ColorRgb> &ledValues)
 {
+	// A frame with another LED count (LED device or layout changed) starts over: the interpolation
+	// indexes the previous values, the remembered frames and the component vectors with the LED count
+	// of the current frame.
+	if (!_previousValues.empty() && _previousValues.size() != ledValues.size())
+	{
+		_previousValues.clear();
+		clearRememberedFrames();
+	}
+
 	_targetTime = micros() + (MS_PER_MICRO * _settlingTime);
 	_targetValues = ledValues;
 
