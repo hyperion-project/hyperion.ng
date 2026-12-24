@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - LedDevice - Disabling the device cancels a pending enable retry, so the retry cannot reopen a device that was switched off - _Thanks to @dnehring7_
   - LedDevice - A recoverable error while switching on an enabled device (e.g. a network timeout when a source becomes available again) is retried, instead of leaving the device disabled until it is re-enabled by hand
   - LinearColorSmoothing - Changing the LED count (LED device or layout) while colours fade no longer reads or writes past the end of the smoothing buffers, which crashed Hyperion
+  - LedDevice - A device enabled while there is no source, e.g. by saving its settings, is switched off again, instead of staying on with black LEDs - _Thanks to @dnehring7_
   - FlatBuffer: Unauthenticated NV12 image with undersized planes reads past a heap buffer- _Thanks to @JGHyun for reporting_-
   - FlatBuffer/Protobuf/API - Image size check overflows - _Thanks to @JGHyun for reporting_
 

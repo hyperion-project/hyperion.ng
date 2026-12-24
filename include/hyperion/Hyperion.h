@@ -124,6 +124,11 @@ public slots:
 	void refreshUpdate() const;
 
 	///
+	/// @brief Switch the LED-device off again, if it was enabled while there is no input source
+	///
+	void handleLedDeviceEnabled();
+
+	///
 	/// Returns the number of attached leds
 	///
 	int getLedCount() const;

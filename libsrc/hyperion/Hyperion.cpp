@@ -733,6 +733,15 @@ void Hyperion::handleSourceAvailability(int priority)
 	}
 }
 
+void Hyperion::handleLedDeviceEnabled()
+{
+	// Enabling a device switches it on. The lowest priority is always registered, it is no source.
+	if (!_muxer.isNull() && !_BGEffectHandler.isNull() && _muxer->getPriorities().size() == 1)
+	{
+		handleSourceAvailability(PriorityMuxer::LOWEST_PRIORITY);
+	}
+}
+
 void Hyperion::applyBlacklist(QVector<ColorRgb>& ledColors)
 {
 	if (_ledString.hasBlackListedLeds())
