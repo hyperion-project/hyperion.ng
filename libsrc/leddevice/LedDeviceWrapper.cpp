@@ -122,6 +122,11 @@ void LedDeviceWrapper::onIsEnabledChanged(bool isEnabled)
 		hyperion->setNewComponentState(hyperion::COMP_LEDDEVICE, isEnabled);
 	}
 	_isEnabled = isEnabled;
+
+	if (_isEnabled)
+	{
+		emit deviceEnabled();
+	}
 }
 
 void LedDeviceWrapper::onIsOnChanged(bool isOn)
