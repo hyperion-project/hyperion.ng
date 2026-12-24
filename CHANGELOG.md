@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - LinearColorSmoothing - Changing the LED count (LED device or layout) while colours fade no longer reads or writes past the end of the smoothing buffers, which crashed Hyperion
   - FlatBuffer: Unauthenticated NV12 image with undersized planes reads past a heap buffer- _Thanks to @JGHyun for reporting_-
   - FlatBuffer/Protobuf/API - Image size check overflows - _Thanks to @JGHyun for reporting_
+  - WebUI - An open Remote Control page no longer switches the LED device (or another component) on and off endlessly after its configuration was saved in another browser tab or by another client
 
 ---
 ### Technical
