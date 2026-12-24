@@ -81,6 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS bundle - Code signing identity is configurable via `MACOS_CODESIGN_IDENTITY` ('-' = ad-hoc). A stable identity keeps the macOS privacy permissions (e.g. Screen Recording) across rebuilds.
 - Housekeeping - GitHub builds
 - Script to validate translations files for common malformed placeholder/template tokens that may break the i18n parser
+- Script `bin/scripts/usbrgb_info.py` shows what the ASRock, ASUS, Gigabyte and MSI lighting controllers report, to develop the `usbrgb` device and to support new boards
 - Update CodeQL runs to exclude external code, plus addressed CodeQL findings
 - Debug support - Annotate or crop the image with borders depending on the detected black borders
 - Instructions How-To build under LibreElec
