@@ -12,8 +12,7 @@ import io
 from pathlib import Path
 import re
 import tempfile
-import unittest
-from unittest import mock
+import unittest.mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -177,9 +176,9 @@ class UsbRgbInfoTest(unittest.TestCase):
         self.infos = []
         self.devices = {}
         self.sent = []
-        hidapi = mock.Mock(enumerate=lambda: self.infos,
+        hidapi = unittest.mock.Mock(enumerate=lambda: self.infos,
                            device=lambda: FakeDevice(self.devices, self.sent))
-        patcher = mock.patch.object(usbrgb_info, "HIDAPI", hidapi)
+        patcher = unittest.mock.patch.object(usbrgb_info, "HIDAPI", hidapi)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -282,7 +281,7 @@ class UsbRgbInfoTest(unittest.TestCase):
         short.get_feature = lambda _report_id: b"\xcc"
         self.add(short)
         broken = Msi()
-        broken.get_feature = mock.Mock(side_effect=OSError("read error"))
+        broken.get_feature = unittest.mock.Mock(side_effect=OSError("read error"))
         self.add(broken)
         self.add(Asrock())
         self.assert_report(
@@ -320,21 +319,21 @@ class UsbRgbInfoTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "report.txt"
             console = io.StringIO()
-            with mock.patch("sys.argv", ["usbrgb_info.py", "--out", str(file)]), \
+            with unittest.mock.patch("sys.argv", ["usbrgb_info.py", "--out", str(file)]), \
                     contextlib.redirect_stdout(console):
                 self.assertEqual(usbrgb_info.main(), 0)
             self.assertIn("board MS-7D90", file.read_text(encoding="utf-8"))
             self.assertEqual(console.getvalue(), f"Report written to {file}\n")
         for value in ("0b05", "046d:c52b", "0b05:xyz"):
             with self.subTest(value), self.assertRaises(SystemExit), \
-                    mock.patch("sys.argv", ["usbrgb_info.py", "--probe", value]), \
+                    unittest.mock.patch("sys.argv", ["usbrgb_info.py", "--probe", value]), \
                     contextlib.redirect_stderr(io.StringIO()):
                 usbrgb_info.main()
 
     def test_hidapi_missing(self):
         """The hint how to install it."""
-        with mock.patch.object(usbrgb_info, "HIDAPI", None), \
-                mock.patch("sys.argv", ["usbrgb_info.py"]), \
+        with unittest.mock.patch.object(usbrgb_info, "HIDAPI", None), \
+                unittest.mock.patch("sys.argv", ["usbrgb_info.py"]), \
                 self.assertRaisesRegex(SystemExit, "pip install hidapi"):
             usbrgb_info.main()
 
