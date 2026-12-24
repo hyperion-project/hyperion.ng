@@ -349,7 +349,7 @@ $(document).ready(function () {
       const toggle = $(`#${compBtnId}`).bootstrapToggle();
 
       if (!enabled) {
-        toggle.bootstrapToggle("off");
+        showComponentState(toggle, false);
         toggle.bootstrapToggle("disable");
       } else {
         toggle.bootstrapToggle("enable");
@@ -363,7 +363,18 @@ $(document).ready(function () {
     const toggle = $(`#${compBtnId}`).bootstrapToggle();
 
     if (component.enabled !== $(`#${compBtnId}`).prop("checked")) {
-      toggle.bootstrapToggle(component.enabled ? "on" : "off");
+      showComponentState(toggle, component.enabled);
+    }
+  }
+
+  // Switches a toggle without its "change" event, which would send the state back to Hyperion as a request.
+  // With an "on" and an "off" update on their way, such requests would switch the component on and off forever.
+  function showComponentState(toggle, enabled) {
+    const isSilent = true;
+    if (enabled) {
+      toggle.data("bs.toggle")?.on(isSilent);
+    } else {
+      toggle.data("bs.toggle")?.off(isSilent);
     }
   }
 
