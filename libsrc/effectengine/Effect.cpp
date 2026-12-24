@@ -10,7 +10,7 @@
 // effect engine includes
 #include <effectengine/Effect.h>
 #include <utils/Logger.h>
-#include <hyperion/Hyperion.h>
+#include <hyperion/IHyperion.h>
 #include <hyperion/PriorityMuxer.h>
 
 
@@ -19,7 +19,7 @@ namespace {
 	constexpr int DEFAULT_MAX_UPDATE_RATE_HZ { 200 };
 } //End of constants
 
-Effect::Effect(const QSharedPointer<Hyperion>& hyperionInstance, int priority, int timeout, const QString &script, const QString &name, const QJsonObject &args, const QString &imageData)
+Effect::Effect(const QSharedPointer<IHyperion>& hyperionInstance, int priority, int timeout, const QString &script, const QString &name, const QJsonObject &args, const QString &imageData)
 	: QThread()
 	, _hyperionWeak(hyperionInstance)
 	, _priority(priority)
@@ -37,7 +37,7 @@ Effect::Effect(const QSharedPointer<Hyperion>& hyperionInstance, int priority, i
 {
 	QString subComponent{ "__" };
 
-	QSharedPointer<Hyperion> hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		subComponent = hyperion->property("instance").toString();
@@ -114,7 +114,7 @@ bool Effect::setModuleParameters()
 		return false;
 	}
 
-	QSharedPointer<Hyperion> hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> hyperion = _hyperionWeak.toStrongRef();
 
 	// Add ledCount variable to the interpreter
 	int ledCount = 0;

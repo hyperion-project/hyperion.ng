@@ -12,7 +12,7 @@
 
 // Hyperion-utils includes
 #include <utils/ColorRgb.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 
 // X11 includes
 #include <X11/Xlib.h>

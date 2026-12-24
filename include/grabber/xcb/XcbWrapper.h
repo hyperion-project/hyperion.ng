@@ -1,6 +1,6 @@
 #pragma once
 
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 #include <grabber/xcb/XcbGrabber.h>
 
 // some include of xorg defines "None" this is also used by QT and has to be undefined to avoid collisions
@@ -55,7 +55,7 @@ public:
 	///
 	/// Closes the grabber and releases any claimed resources
 	///
-	bool close() override;	
+	bool close() override;
 
 public slots:
 	void action() override;

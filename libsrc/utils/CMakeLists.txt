@@ -24,7 +24,7 @@ add_library(hyperion-utils
 	${CMAKE_SOURCE_DIR}/include/utils/ColorRgba.h
 	${CMAKE_SOURCE_DIR}/libsrc/utils/ColorRgba.cpp
 	${CMAKE_SOURCE_DIR}/include/utils/ColorRgbScalar.h
-	${CMAKE_SOURCE_DIR}/libsrc/utils/ColorRgbScalar.cpp	
+	${CMAKE_SOURCE_DIR}/libsrc/utils/ColorRgbScalar.cpp
 	${CMAKE_SOURCE_DIR}/include/utils/ColorRgbw.h
 	${CMAKE_SOURCE_DIR}/libsrc/utils/ColorRgbw.cpp
 	# Image declaration
@@ -68,7 +68,7 @@ add_library(hyperion-utils
 	${CMAKE_SOURCE_DIR}/libsrc/utils/RgbToRgbw.cpp
 	${CMAKE_SOURCE_DIR}/include/utils/RgbTransform.h
 	${CMAKE_SOURCE_DIR}/libsrc/utils/RgbTransform.cpp
-	${CMAKE_SOURCE_DIR}/include/utils/KelvinToRgb.h	
+	${CMAKE_SOURCE_DIR}/include/utils/KelvinToRgb.h
 	# System info class
 	${CMAKE_SOURCE_DIR}/include/utils/SysInfo.h
 	${CMAKE_SOURCE_DIR}/libsrc/utils/SysInfo.cpp
@@ -95,8 +95,6 @@ add_library(hyperion-utils
 	${CMAKE_SOURCE_DIR}/include/utils/ThreadUtils.h
 	# Semver namespace
 	${CMAKE_SOURCE_DIR}/include/utils/version.hpp
-	# Utility methods for Hyperion class
-	${CMAKE_SOURCE_DIR}/include/utils/hyperion.h
 	# Oklab color space
 	${CMAKE_SOURCE_DIR}/dependencies/include/oklab/ok_color.h
 	# Performance tester
@@ -104,7 +102,6 @@ add_library(hyperion-utils
 )
 
 target_link_libraries(hyperion-utils
-	hyperion
 	Qt${QT_VERSION_MAJOR}::Core
 	Qt${QT_VERSION_MAJOR}::Gui
 	Qt${QT_VERSION_MAJOR}::Network
@@ -119,5 +116,5 @@ if(UNIX AND NOT APPLE)
 endif()
 
 if(ENABLE_EFFECTENGINE)
-	target_link_libraries(hyperion-utils python)
+	target_compile_definitions(hyperion-utils PRIVATE $<$<TARGET_EXISTS:python>:HYPERION_PY_VERSION=$<TARGET_PROPERTY:python,PYTHON_VERSION_PROPERTY>>)
 endif()

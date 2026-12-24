@@ -1,3 +1,28 @@
+add_library(priority-muxer
+	${CMAKE_SOURCE_DIR}/include/hyperion/PriorityMuxer.h
+	${CMAKE_SOURCE_DIR}/libsrc/hyperion/PriorityMuxer.cpp
+)
+
+target_link_libraries(priority-muxer
+	PUBLIC
+		hyperion-utils
+		Qt${QT_VERSION_MAJOR}::Core
+		Qt${QT_VERSION_MAJOR}::Gui
+)
+
+add_library(hyperion-interface
+	${CMAKE_SOURCE_DIR}/include/hyperion/IHyperion.h
+	${CMAKE_SOURCE_DIR}/include/hyperion/SmoothingConfigID.h
+	${CMAKE_SOURCE_DIR}/libsrc/hyperion/IHyperion.cpp
+)
+
+target_link_libraries(hyperion-interface
+	PUBLIC
+		priority-muxer
+		hyperion-utils
+		Qt${QT_VERSION_MAJOR}::Core
+)
+
 add_library(hyperion
 	# Authorization Manager
 	${CMAKE_SOURCE_DIR}/include/hyperion/AuthManager.h
@@ -13,12 +38,8 @@ add_library(hyperion
 	# Component Register
 	${CMAKE_SOURCE_DIR}/include/hyperion/ComponentRegister.h
 	${CMAKE_SOURCE_DIR}/libsrc/hyperion/ComponentRegister.cpp
-	# Grabber/Wrapper classes
-	${CMAKE_SOURCE_DIR}/include/hyperion/Grabber.h
-	${CMAKE_SOURCE_DIR}/libsrc/hyperion/Grabber.cpp
-	${CMAKE_SOURCE_DIR}/include/hyperion/GrabberWrapper.h
-	${CMAKE_SOURCE_DIR}/libsrc/hyperion/GrabberWrapper.cpp
 	# Hyperion + Resources
+	${CMAKE_SOURCE_DIR}/include/hyperion/HyperionUtils.h
 	${CMAKE_SOURCE_DIR}/include/hyperion/Hyperion.h
 	${CMAKE_SOURCE_DIR}/libsrc/hyperion/Hyperion.cpp
 	${CMAKE_SOURCE_DIR}/libsrc/hyperion/resource.qrc
@@ -40,21 +61,21 @@ add_library(hyperion
 	# Led Color Transform
 	${CMAKE_SOURCE_DIR}/include/hyperion/MultiColorAdjustment.h
 	${CMAKE_SOURCE_DIR}/libsrc/hyperion/MultiColorAdjustment.cpp
-	# Priority Muxer
-	${CMAKE_SOURCE_DIR}/include/hyperion/PriorityMuxer.h
-	${CMAKE_SOURCE_DIR}/libsrc/hyperion/PriorityMuxer.cpp
 	# Settings Manager
 	${CMAKE_SOURCE_DIR}/include/hyperion/SettingsManager.h
 	${CMAKE_SOURCE_DIR}/libsrc/hyperion/SettingsManager.cpp
 )
 
 target_link_libraries(hyperion
+	hyperion-interface
+	priority-muxer
 	blackborder
+	grabber-base
 	events
 	hyperion-utils
 	leddevice
 	database
-	grabber
+	grabber-base
 )
 
 if(ENABLE_BOBLIGHT_SERVER)

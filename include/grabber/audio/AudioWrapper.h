@@ -1,6 +1,6 @@
 #pragma once
 
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 #ifdef _WIN32
 	#include <grabber/audio/AudioGrabberWindows.h>

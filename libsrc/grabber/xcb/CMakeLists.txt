@@ -10,7 +10,7 @@ add_library(xcb-grabber
 )
 
 target_link_libraries(xcb-grabber
-	hyperion
+	grabber-base
 	${XCB_LIBRARIES}
 )
 

@@ -4,7 +4,7 @@
 // Qt includes
 #include <QResource>
 
-#include <hyperion/Hyperion.h>
+#include <hyperion/IHyperion.h>
 
 // hyperion util includes
 #include <utils/jsonschema/QJsonSchemaChecker.h>
@@ -19,7 +19,7 @@
 #include <effectengine/EffectFileHandler.h>
 #include "HyperionConfig.h"
 
-EffectEngine::EffectEngine(const QSharedPointer<Hyperion>& hyperionInstance)
+EffectEngine::EffectEngine(const QSharedPointer<IHyperion>& hyperionInstance)
 	: _hyperionWeak(hyperionInstance)
 	, _log(nullptr)
 	, _effectFileHandlerWeak(EffectFileHandler::getInstance())
@@ -27,7 +27,7 @@ EffectEngine::EffectEngine(const QSharedPointer<Hyperion>& hyperionInstance)
 	_remainingEffects = 0;
 	QString subComponent{ "__" };
 
-	QSharedPointer<Hyperion> hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		subComponent = hyperion->property("instance").toString();
@@ -41,8 +41,8 @@ EffectEngine::EffectEngine(const QSharedPointer<Hyperion>& hyperionInstance)
 	if (hyperion)
 	{
 		// connect the Hyperion channel clear feedback
-		connect(hyperion.get(), &Hyperion::channelCleared, this, &EffectEngine::channelCleared);
-		connect(hyperion.get(), &Hyperion::allChannelsCleared, this, &EffectEngine::allChannelsCleared);
+		connect(hyperion.get(), &IHyperion::channelCleared, this, &EffectEngine::channelCleared);
+		connect(hyperion.get(), &IHyperion::allChannelsCleared, this, &EffectEngine::allChannelsCleared);
 
 		// get notifications about refreshed effect list
 		if (auto fh = _effectFileHandlerWeak.toStrongRef())
@@ -51,7 +51,7 @@ EffectEngine::EffectEngine(const QSharedPointer<Hyperion>& hyperionInstance)
 		}
 
 		// Stop all effects when instance is disabled, restart the same when enabled
-		connect(hyperion.get(), &Hyperion::compStateChangeRequest, this, [this](hyperion::Components component, bool enable) {
+		connect(hyperion.get(), &IHyperion::compStateChangeRequest, this, [this](hyperion::Components component, bool enable) {
 			if (component == hyperion::COMP_ALL)
 			{
 				if (enable)
@@ -125,7 +125,7 @@ void EffectEngine::handleUpdatedEffectList()
 {
 	_availableEffects.clear();
 
-	QSharedPointer<Hyperion> hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> hyperion = _hyperionWeak.toStrongRef();
 	// Add smoothing config entry to support dynamic effects done in configurator
 	hyperion->updateSmoothingConfig(SmoothingConfigID::EFFECT_DYNAMIC);
 
@@ -226,10 +226,10 @@ int EffectEngine::runEffectScript(const QString &script, const QString &name, co
 	channelCleared(priority);
 
 	// create the effect
-	QSharedPointer<Hyperion> hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> hyperion = _hyperionWeak.toStrongRef();
 	QSharedPointer<Effect> const effect = MAKE_TRACKED_SHARED(Effect, hyperion, priority, timeout, script, name, args, imageData);
-	connect(effect.get(), &Effect::setInput, hyperion.get(), &Hyperion::setInput, Qt::QueuedConnection);
-	connect(effect.get(), &Effect::setInputImage, hyperion.get(), &Hyperion::setInputImage, Qt::QueuedConnection);
+	connect(effect.get(), &Effect::setInput, hyperion.get(), &IHyperion::setInput, Qt::QueuedConnection);
+	connect(effect.get(), &Effect::setInputImage, hyperion.get(), &IHyperion::setInputImage, Qt::QueuedConnection);
 	connect(effect.get(), &QThread::finished, this, &EffectEngine::effectFinished);
 	_activeEffects.push_back(effect);
 

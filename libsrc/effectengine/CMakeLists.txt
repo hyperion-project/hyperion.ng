@@ -25,7 +25,7 @@ add_library(effectengine
 
 target_link_libraries(effectengine
 	python
-	hyperion
+	hyperion-interface
 	Qt${QT_VERSION_MAJOR}::Core
 	Qt${QT_VERSION_MAJOR}::Gui
 )

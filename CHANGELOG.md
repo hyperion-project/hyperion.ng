@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Wayland Screen Grabber and grabber app (xdg-desktop-portal ScreenCast and PipeWire), build option `ENABLE_WAYLAND` (#1096) _Thanks to @aleemont1_
 - Gamescope Screen Grabber (PipeWire), build option `ENABLE_GAMESCOPE` (#1096, #2033) _Thanks to @bhill00_
 - V4l2-Grabber app: Support to override brightness, contrast, saturation, hue controls via options, plus setting default controls (#2077)
-- macOS - Systray: Option to enable/disable autostart at login (#2094)
+- macOS - Systray: Option to enable/disable autostart at login (#2094) - _Thanks to @sheatsley_
 - Black border detector: option to keep LED mapping at original position (#2089)
 - Windows DDA Grabber: Support "All Displays" grabbing (#1989)
 - Support for the addressable RGB headers of motherboards with a USB lighting controller, device type `usbrgb` (per-LED mode, the controller is detected automatically): **MSI** Mystic Light, **ASUS** Aura USB, **Gigabyte** RGB Fusion 2 USB, also with RGBW strips, and **ASRock** Polychrome USB (#2108) - _Thanks to @dnehring7_
@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
  - Windows - Provide more error details if the UI fails to start because the system proxy is enabled (#2005).
 
 - **Fixes:**
-  - ImageProcessor - Correct swapped squared multicolor and unicolor mean dispatch in both processing overloads
+  - ImageProcessor - Correct swapped squared multicolor and unicolor mean dispatch in both processing overloads - _Thanks to @Kirorus_
   - Windows DDA Grabber - Prevent image updates when mouse is moved. Provide a Warning on incompatible setting. (#2002)
   - EffectModule - Reference Counting (Use-After-Free) bugs (#2010) - _Thanks to @wr-web_
   - EffectEngine - Follow-up Python C-API null-pointer and stability fixes (#2011)
@@ -48,8 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - ImageToLedsMap - Pixel index was calculated wrong for images with detected borders (#2023)
   - QHttpServer - Fix memory leak
   - OS events - Lock/screensaver events were ignored when Hyperion runs without being a GUI application, although the session bus is available. The WebUI hid the lock options for every non-GUI Hyperion (#2062) - _Thanks to @aleemont1_
-  - hyperion-osx - Fix the standalone grabber sending empty images, which the server rejected and which stopped the grabber. Screenshot mode now reports an error instead of saving an empty image (#2075)
-  - macOS Signal Handler - Exit after a crash instead of hanging at 100% CPU. The stack trace parser assumed the glibc format and faulted on macOS traces
+  - hyperion-osx - Fix the standalone grabber sending empty images, which the server rejected and which stopped the grabber. Screenshot mode now reports an error instead of saving an empty image (#2075) - _Thanks to @ktgeek_
+  - macOS Signal Handler - Exit after a crash instead of hanging at 100% CPU. The stack trace parser assumed the glibc format and faulted on macOS traces - _Thanks to @ashrutarora_
   - V4l2-Grabber - Fix MJPEG support identification and show all supported formats in the help text dynamically (#2072)
   - QT grabber (Windows): saved input "All Displays" is overwritten by "Initialized display 0" during startup (#2065)
   - QT grabber (Windows): Readdress Mouse/LED flickering (#2085)
@@ -86,6 +86,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Debug support - Annotate or crop the image with borders depending on the detected black borders
 - Instructions How-To build under LibreElec
 - Update mbedTLS to v4.3.0, Update flatbuffers to v26.12.11, Update Protocol Buffers to 37.0, Update hidapi to 0.16.0, Update rpi_ws281x library
+- Debian 14 (Forky) armv6 builds supported (#2082)
+- Inno Setup 7 is now supported on Windows installer build
+- Switched protobuf integration to the Lite runtime to reduce binary size and avoid features that are not required by Hyperion
+- GitHub Test package action simplified
+- CMake: Cleaner/Less build output - new standalone grabber options (ENABLE_*_EXT)
+- CMake: Decoupling (standalone) grabbers from full hyperion target (new hyperion-interface, grabber-base and priority-muxer target)
 
 ## [2.2.1](https://github.com/hyperion-project/hyperion.ng/releases/tag/2.2.1) - 2026-04-06
 

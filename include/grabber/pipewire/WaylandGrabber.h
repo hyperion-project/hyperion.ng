@@ -7,7 +7,7 @@
 #include <memory>
 
 #include <utils/ColorRgb.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 
 class PortalScreenCast;
 class PipeWireFrameSource;

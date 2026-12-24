@@ -15,24 +15,24 @@
 #include "LedDevice_headers.h"
 
 // util
-#include <hyperion/Hyperion.h>
+#include <hyperion/IHyperion.h>
 #include <utils/JsonUtils.h>
 #include <utils/ThreadUtils.h>
 
 LedDeviceRegistry LedDeviceWrapper::_ledDeviceMap{};
 static std::once_flag initFlag;
 
-LedDeviceWrapper::LedDeviceWrapper(const QSharedPointer<Hyperion>& hyperionInstance)
-    : QObject()
-    , _log(nullptr)
-    , _hyperionWeak(hyperionInstance)
-    , _ledDevice(nullptr)
-    , _isEnabled(false)
-    , _isOn(false)
+LedDeviceWrapper::LedDeviceWrapper(const QSharedPointer<IHyperion>& hyperionInstance)
+	: QObject()
+	, _log(nullptr)
+	, _hyperionWeak(hyperionInstance)
+	, _ledDevice(nullptr)
+	, _isEnabled(false)
+	, _isOn(false)
 {
 	QString subComponent{"__"};
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		subComponent = hyperion->property("instance").toString();
@@ -116,7 +116,7 @@ void LedDeviceWrapper::onIsEnabledChanged(bool isEnabled)
 
 	TRACK_SCOPE_SUBCOMPONENT_CATEGORY(leddevice_flow) << "Device" << _ledDevice->getActiveDeviceType() << "changed to" << (isEnabled ? "enabled" : "disabled");
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		hyperion->setNewComponentState(hyperion::COMP_LEDDEVICE, isEnabled);
@@ -143,7 +143,7 @@ void LedDeviceWrapper::onIsOnChanged(bool isOn)
 
 	if (_isOn)
 	{
-		QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+		QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 		if (hyperion)
 		{
 			hyperion->refreshUpdate();

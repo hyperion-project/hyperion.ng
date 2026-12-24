@@ -1,15 +1,23 @@
 include_guard(GLOBAL)
 
 macro(addIndent text)
-	if(${CMAKE_VERSION} VERSION_GREATER "3.16.0")
+	if(${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.16.0")
 		list(APPEND CMAKE_MESSAGE_INDENT ${text})
 	endif()
 endmacro()
 
 macro(removeIndent)
-	if(${CMAKE_VERSION} VERSION_GREATER "3.16.0")
+	if(${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.16.0")
 		list(POP_BACK CMAKE_MESSAGE_INDENT)
 	endif()
+endmacro()
+
+# Option section (title + indent in a single step)
+set(_HYPERION_BASE_INDENT "${CMAKE_MESSAGE_INDENT}")
+macro(hyperionOptionsSection TITLE)
+    set(CMAKE_MESSAGE_INDENT "${_HYPERION_BASE_INDENT}")
+    message(STATUS "${TITLE}")
+    addIndent(" - ")
 endmacro()
 
 # Macro to get path of first sub dir of a dir, used for MAC OSX lib/header searching

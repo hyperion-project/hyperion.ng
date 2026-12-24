@@ -4,7 +4,7 @@
 
 // Utils includes
 #include <utils/ColorRgb.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 
 ///
 /// The FramebufferFrameGrabber is used for creating snapshots of the display (screenshots)

@@ -1,6 +1,6 @@
 // Hyperion includes
-#include <hyperion/GrabberWrapper.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/GrabberWrapper.h>
+#include <grabber/base/Grabber.h>
 #include <HyperionConfig.h>
 
 // utils includes

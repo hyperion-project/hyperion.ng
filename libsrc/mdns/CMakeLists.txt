@@ -8,7 +8,7 @@ add_library(mdns
 )
 
 target_link_libraries(mdns
-	hyperion
+	hyperion-utils
 	qmdns
 	$<$<BOOL:${WIN32}>:bcrypt.lib>
 )

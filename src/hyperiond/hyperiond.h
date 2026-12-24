@@ -90,7 +90,7 @@
 	using VideoWrapper = QObject;
 #endif
 
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 #ifdef ENABLE_AUDIO
 	#include <grabber/audio/AudioWrapper.h>
 #else
@@ -295,7 +295,7 @@ private:
 	QScopedPointer<QThread> _sslWebServerThread;
 	QScopedPointer<SSDPHandler> _ssdpHandler;
 	QScopedPointer<QThread> _ssdpHandlerThread;
-	
+
 #ifdef ENABLE_MDNS
 	QScopedPointer<MdnsProvider> _mDNSProvider;
 	QScopedPointer<QThread> _mDnsThread;

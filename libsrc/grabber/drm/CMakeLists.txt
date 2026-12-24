@@ -13,7 +13,7 @@ target_include_directories(drm-grabber
 )
 
 target_link_libraries(drm-grabber
-	hyperion
+	grabber-base
 	${LIBDRM_LIBRARIES}
 )
 

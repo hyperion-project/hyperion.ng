@@ -29,7 +29,7 @@ elseif(CMAKE_SYSTEM_NAME MATCHES "Linux")
 endif()
 
 target_link_libraries(audio-grabber
-	hyperion
+	grabber-base
 	${AUDIO_LIBS}
 )
 
