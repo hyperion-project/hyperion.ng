@@ -30,6 +30,7 @@ jobs:
   windows:
     name: ${{ matrix.os.description }}
     runs-on: ${{ matrix.os.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
