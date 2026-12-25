@@ -239,7 +239,7 @@ bool LedDeviceUsbRgb::init(const QJsonObject& deviceConfig)
 	return true;
 }
 
-int LedDeviceUsbRgb::fail(const QString& message, bool isRecoverable)
+int LedDeviceUsbRgb::fail(QString message, bool isRecoverable) //NOLINT(performance-unnecessary-value-param)
 {
 	close();
 	setIsRecoverable(isRecoverable);

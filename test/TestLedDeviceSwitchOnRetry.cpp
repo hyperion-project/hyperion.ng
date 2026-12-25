@@ -21,6 +21,19 @@ public:
 	int switchOnTries{0};
 	// Network devices (dev_net) mark themselves recoverable each time they are opened.
 	bool recoverableOnOpen{false};
+	// LedDevicePhilipsHue starts rewriting when its stream is open, before any LED values are written.
+	int rewriteTimeOnSwitchOn{0};
+	int writes{0};
+
+	bool switchOn() override
+	{
+		const bool isOn = LedDevice::switchOn();
+		if (isOn && rewriteTimeOnSwitchOn > 0)
+		{
+			setRewriteTime(rewriteTimeOnSwitchOn);
+		}
+		return isOn;
+	}
 
 protected:
 	int open() override
@@ -32,7 +45,11 @@ protected:
 		return LedDevice::open();
 	}
 
-	int write(const QVector<ColorRgb>& /*ledValues*/) override { return 0; }
+	int write(const QVector<ColorRgb>& /*ledValues*/) override
+	{
+		++writes;
+		return 0;
+	}
 
 	bool storeState() override
 	{
@@ -178,6 +195,20 @@ int main(int argc, char** argv)
 		waitMs(1500);
 		assert(!device.componentState());
 		assert(device.switchOnTries == 1);
+	}
+
+	// LED values that arrive after the first rewrite interval are written (before the fix all
+	// updates were dropped from then on).
+	{
+		FakeLedDevice device(config());
+		device.rewriteTimeOnSwitchOn = 50;
+		device.start();
+		assert(device.componentState());
+		waitMs(200);
+		assert(device.writes == 0);
+		device.updateLeds({ColorRgb::RED});
+		waitMs(20);
+		assert(device.writes >= 1);
 	}
 
 	return 0;

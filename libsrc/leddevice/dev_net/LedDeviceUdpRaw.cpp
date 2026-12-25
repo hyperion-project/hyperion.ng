@@ -81,6 +81,7 @@ int LedDeviceUdpRaw::write(const QVector<ColorRgb> &ledValues)
 {
 	int channelCount;
 	const uint8_t* dataPtr = nullptr;
+	QVector<ColorRgbw> rgbwLedValues; // dataPtr points into it until everything is sent
 
 	if (_whiteAlgorithm == RGBW::WhiteAlgorithm::WHITE_OFF)
 	{
@@ -91,7 +92,6 @@ int LedDeviceUdpRaw::write(const QVector<ColorRgb> &ledValues)
 	{
 		channelCount = _ledRGBWCount; // 1 channel for every R,G,B,W value
 
-		QVector<ColorRgbw> rgbwLedValues;
 		rgbwLedValues.resize(_ledCount);
 		for (uint i = 0; i < _ledCount; ++i)
 		{
