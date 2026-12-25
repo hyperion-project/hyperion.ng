@@ -426,15 +426,16 @@ int LedDevice::rewriteLEDs()
 		return -1;
 	}
 
-	bool success {true};
+	int rc {0};
 	if (!_lastLedValues.empty())
 	{
 		trackDevice(leddevice_write, "Rewriting LED values");
-		success = write(_lastLedValues);
-		_isLedUpdatePending.store(false);		
+		rc = write(_lastLedValues);
 	}
+	// Also without values to rewrite: updateLeds() drops all updates while the flag is set.
+	_isLedUpdatePending.store(false);
 
-	return success;
+	return rc;
 }
 
 int LedDevice::writeBlack(int numberOfWrites)
