@@ -8,9 +8,17 @@ on:
 jobs:
   clean:
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     steps:
       - name: 🧹 Cleanup old workflow artifacts
-        uses: kolpav/purge-artifacts-action@v1
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          expire-in: 14days # all artifacts at least 14 days old
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # all artifacts at least 14 days old
+          limit=$(date -u -d '14 days ago' '+%Y-%m-%dT%H:%M:%SZ')
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq ".artifacts[] | select(.created_at < \"$limit\") | .id")
+          for id in $ids; do
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+          done
