@@ -13,7 +13,8 @@
 #include <QUdpSocket>
 #include <QHostInfo>
 
-#include <utils/NetUtils.h>
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 ProviderUdp::ProviderUdp(const QJsonObject& deviceConfig)
 	: LedDevice(deviceConfig)
@@ -26,7 +27,7 @@ ProviderUdp::ProviderUdp(const QJsonObject& deviceConfig)
 int ProviderUdp::open()
 {
 	_isDeviceReady = false;
-	
+
 	if (_isDeviceInError)
 	{
 		return -1;
@@ -81,7 +82,7 @@ int ProviderUdp::close()
 	}
 	return 0;
 }
- 
+
 int ProviderUdp::writeBytes(const unsigned size, const uint8_t* data)
 {
 	int rc = 0;

@@ -1,4 +1,4 @@
-add_library(priority-muxer
+add_library(priority-muxer STATIC
 	${CMAKE_SOURCE_DIR}/include/hyperion/PriorityMuxer.h
 	${CMAKE_SOURCE_DIR}/libsrc/hyperion/PriorityMuxer.cpp
 )
@@ -10,7 +10,7 @@ target_link_libraries(priority-muxer
 		Qt${QT_VERSION_MAJOR}::Gui
 )
 
-add_library(hyperion-interface
+add_library(hyperion-interface STATIC
 	${CMAKE_SOURCE_DIR}/include/hyperion/IHyperion.h
 	${CMAKE_SOURCE_DIR}/include/hyperion/SmoothingConfigID.h
 	${CMAKE_SOURCE_DIR}/libsrc/hyperion/IHyperion.cpp
@@ -23,7 +23,7 @@ target_link_libraries(hyperion-interface
 		Qt${QT_VERSION_MAJOR}::Core
 )
 
-add_library(hyperion
+add_library(hyperion STATIC
 	# Authorization Manager
 	${CMAKE_SOURCE_DIR}/include/hyperion/AuthManager.h
 	${CMAKE_SOURCE_DIR}/libsrc/hyperion/AuthManager.cpp
@@ -67,29 +67,30 @@ add_library(hyperion
 )
 
 target_link_libraries(hyperion
-	hyperion-interface
-	priority-muxer
-	blackborder
-	grabber-base
-	events
-	hyperion-utils
-	leddevice
-	database
-	grabber-base
+	PUBLIC
+		hyperion-interface
+		priority-muxer
+		blackborder
+		grabber-base
+		events
+		hyperion-utils
+		leddevice
+		database
+		grabber-base
 )
 
 if(ENABLE_BOBLIGHT_SERVER)
-	target_link_libraries(hyperion boblightserver)
+	target_link_libraries(hyperion PUBLIC boblightserver)
 endif()
 
 if(ENABLE_EFFECTENGINE)
-	target_link_libraries(hyperion effectengine)
+	target_link_libraries(hyperion PUBLIC effectengine)
 endif()
 
 if(ENABLE_FLATBUF_SERVER)
-	target_link_libraries(hyperion flatbufserver)
+	target_link_libraries(hyperion PRIVATE flatbufserver)
 endif()
 
 if(ENABLE_FORWARDER)
-	target_link_libraries(hyperion forwarder)
+	target_link_libraries(hyperion PRIVATE forwarder)
 endif()

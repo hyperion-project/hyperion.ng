@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10.0)
-project(hyperion-v4l2)
+project(hyperion-v4l2 VERSION ${PROJECT_VERSION})
 
 add_executable(${PROJECT_NAME}
 	ScreenshotHandler.h
@@ -19,20 +19,22 @@ add_executable(${PROJECT_NAME}
 target_include_directories(${PROJECT_NAME} PRIVATE ${GRABBERAPP_INCLUDE_DIR})
 
 target_link_libraries(${PROJECT_NAME}
-	v4l2-grabber
-	commandline
-	flatbufconnect
-	Qt${QT_VERSION_MAJOR}::Widgets
+	PRIVATE
+		v4l2-grabber
+		commandline
+		flatbufconnect
+		Qt${QT_VERSION_MAJOR}::Widgets
 )
 
 if(ENABLE_MDNS)
-	target_link_libraries(${PROJECT_NAME} mdns)
+	target_link_libraries(${PROJECT_NAME} PRIVATE mdns)
 else()
-	target_link_libraries(${PROJECT_NAME} ssdp)
+	target_link_libraries(${PROJECT_NAME} PRIVATE ssdp)
 endif()
 
 target_link_libraries(${PROJECT_NAME}
-	hyperion-utils
+	PRIVATE
+		hyperion-utils
 )
 
 if(USE_PRE_BUILT_DEPS)
@@ -42,7 +44,7 @@ endif()
 find_package(TurboJPEG)
 if(TurboJPEG_FOUND AND TARGET turbojpeg)
 	target_compile_definitions(${PROJECT_NAME} PRIVATE HAVE_TURBO_JPEG)
-	target_link_libraries(${PROJECT_NAME} turbojpeg)
+	target_link_libraries(${PROJECT_NAME} PRIVATE turbojpeg)
 else ()
 	message(STATUS "TurboJPEG library not found, MJPEG camera format won't work.")
 endif()

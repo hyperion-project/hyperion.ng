@@ -8,8 +8,10 @@
 
 #include <QHostInfo>
 
-#include <utils/NetUtils.h>
 #include <utils/KelvinToRgb.h>
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace {

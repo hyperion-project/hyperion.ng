@@ -14,7 +14,8 @@
 #include <ssdp/SSDPDiscover.h>
 #include <utils/QStringUtils.h>
 
-#include <utils/NetUtils.h>
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace {
@@ -550,7 +551,7 @@ bool YeelightLight::isInMusicMode(bool deviceCheck)
 			{
 				inMusicMode = result.at(0).toString() == "1";
 			}
-		}	
+		}
 	}
 	else
 	{
@@ -1076,12 +1077,12 @@ bool LedDeviceYeelight::startMusicModeServer()
 bool LedDeviceYeelight::stopMusicModeServer()
 {
 	qCDebug(leddevice_flow) << "Stopping MusicModeServer" << QString("enabled [%1], _isDeviceReady [%2]").arg(_isEnabled).arg(_isDeviceReady);
-	
+
 	if ( _tcpMusicModeServer.isNull() )
 	{
 		return true;
 	}
-	
+
 	if ( _tcpMusicModeServer->isListening() )
 	{
 		Debug(_log, "Stop MusicModeServer");

@@ -10,7 +10,9 @@
 // utils includes
 #include <utils/Logger.h>
 #include <utils/GlobalSignals.h>
-#include <utils/NetUtils.h>
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // qt includes
 #include <QTcpSocket>

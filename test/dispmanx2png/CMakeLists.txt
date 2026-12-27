@@ -13,6 +13,8 @@ if("${PLATFORM}" MATCHES rpi)
 		dispmanx2png.cpp)
 
 	target_link_libraries(dispmanx2png
-		dispmanx-grabber
-		Qt${QT_VERSION_MAJOR::Gui)
+		PRIVATE
+			dispmanx-grabber
+			Qt${QT_VERSION_MAJOR::Gui}
+	)
 endif()

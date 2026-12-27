@@ -19,10 +19,22 @@ if(POLICY CMP0135)
 endif()
 
 #=============================================================================
+# Append our cmake module path (for include, find, etc.)
+# Include the helper macros/functions and parse semantic version
+#=============================================================================
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(HelperMacros)
+include(HelperFunctions)
+
+file(STRINGS ".version" HYPERION_VERSION)
+SetVersionNumber(HYPERION ${HYPERION_VERSION})
+
+#=============================================================================
 # Our main project :)
 #=============================================================================
 
-project(hyperion)
+project(hyperion VERSION ${HYPERION_VERSION_MAJOR}.${HYPERION_VERSION_MINOR}.${HYPERION_VERSION_PATCH})
 
 #=============================================================================
 # Set the required Cxx standard
@@ -53,15 +65,6 @@ endif()
 
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
-
-#=============================================================================
-# Append our cmake module path (for include, find, etc.)
-# Include the helper macros/functions
-#=============================================================================
-
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-include(HelperMacros)
-include(HelperFunctions)
 
 #=============================================================================
 # Use compiler cache (ccache or buildcache) as compiler launcher
@@ -104,12 +107,9 @@ include_directories(SYSTEM ${CMAKE_SOURCE_DIR}/dependencies/include)
 include_directories(${CMAKE_SOURCE_DIR}/include)
 
 #=============================================================================
-# Parse semantic version of version file and write version to config
-# Determine branch name and build id
+# Write version to default config and determine branch name / build id
 #=============================================================================
 
-file (STRINGS ".version" HYPERION_VERSION)
-SetVersionNumber(HYPERION ${HYPERION_VERSION})
 set(DEFAULT_JSON_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/settings/hyperion.settings.json.default)
 file(READ ${DEFAULT_JSON_CONFIG_FILE} DEFAULT_JSON_CONFIG_VAR)
 string(REPLACE "configVersionValue" ${HYPERION_VERSION} DEFAULT_JSON_CONFIG_VAR "${DEFAULT_JSON_CONFIG_VAR}")
@@ -226,7 +226,7 @@ endif()
 if("${PLATFORM}" MATCHES "osx")
 	set(DEFAULT_OSX         ON)
 	set(DEFAULT_AUDIO       OFF)
-elseif ("${PLATFORM}" MATCHES "windows")
+elseif("${PLATFORM}" MATCHES "windows")
 	set(DEFAULT_DDA             ON)
 	set(DEFAULT_MF              ON)
 elseif(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
@@ -236,12 +236,12 @@ elseif(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
 	set(DEFAULT_DEV_SPI         ON)
 	set(DEFAULT_DEV_TINKERFORGE ON)
 	set(DEFAULT_CEC             ON)
-	if ("${PLATFORM}" MATCHES "rpi")
+	if("${PLATFORM}" MATCHES "rpi")
 		set(DEFAULT_DISPMANX   ON)
 		set(DEFAULT_DEV_WS281XPWM  ON)
-	elseif ("${PLATFORM}" MATCHES "^amlogic")
+	elseif("${PLATFORM}" MATCHES "^amlogic")
 		set(DEFAULT_AMLOGIC     ON)
-	elseif ("${PLATFORM}" MATCHES "^x11")
+	elseif("${PLATFORM}" MATCHES "^x11")
 		set(DEFAULT_WAYLAND    ON)
 		set(DEFAULT_GAMESCOPE  ON)
 		set(DEFAULT_X11        ON)
@@ -506,38 +506,38 @@ endif()
 
 if(ENABLE_JSONCHECKS)
 	# check all json files
-	file (GLOB_RECURSE HYPERION_SCHEMAS RELATIVE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/libsrc/*schema*.json)
+	file(GLOB_RECURSE HYPERION_SCHEMAS RELATIVE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/libsrc/*schema*.json)
 	set(JSON_FILES ${CMAKE_BINARY_DIR}/settings/hyperion.settings.json.default	${HYPERION_SCHEMAS})
 
-	execute_process (
+	execute_process(
 		COMMAND ${PYTHON_EXECUTABLE} test/jsonchecks/checkjson.py ${JSON_FILES}
 		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 		RESULT_VARIABLE CHECK_JSON_FAILED
 	)
 
 	if(${CHECK_JSON_FAILED})
-		message (FATAL_ERROR "check of json files failed")
+		message(FATAL_ERROR "check of json files failed")
 	endif()
 
 	if(ENABLE_EFFECTENGINE)
-		execute_process (
+		execute_process(
 			COMMAND ${PYTHON_EXECUTABLE} test/jsonchecks/checkeffects.py effects effects/schema
 			WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 			RESULT_VARIABLE CHECK_EFFECTS_FAILED
 		)
 		if(${CHECK_EFFECTS_FAILED})
-			message (FATAL_ERROR "check of json effect files failed")
+			message(FATAL_ERROR "check of json effect files failed")
 		endif()
 	endif()
 
-	execute_process (
+	execute_process(
 		COMMAND ${PYTHON_EXECUTABLE} test/jsonchecks/checkschema.py ${CMAKE_BINARY_DIR}/settings/hyperion.settings.json.default libsrc/hyperion/schema/schema-settings-default.json
 		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 		RESULT_VARIABLE CHECK_CONFIG_FAILED
 	)
 
 	if(${CHECK_CONFIG_FAILED})
-		message (FATAL_ERROR "check of json default config failed")
+		message(FATAL_ERROR "check of json default config failed")
 	endif()
 endif()
 
@@ -581,7 +581,7 @@ if(NOT DEFINED QTDIR)
 					set(QTDIR "${SUBDIRQT}/msvc2019_64")
 				endif()
 			endif()
-		elseif ("${PLATFORM}" MATCHES "osx")
+		elseif("${PLATFORM}" MATCHES "osx")
 			foreach(QT_VERSION 6 5)
 				execute_process(
 					COMMAND brew --prefix qt@${QT_VERSION}
@@ -649,9 +649,7 @@ endif()
 #=============================================================================
 
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/cmake/cmake_uninstall.cmake.in" "${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake" IMMEDIATE @ONLY)
-add_custom_target(uninstall
-	COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake
-)
+add_custom_target(uninstall COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_BINARY_DIR}/cmake_uninstall.cmake)
 
 #=============================================================================
 # Add Packaging

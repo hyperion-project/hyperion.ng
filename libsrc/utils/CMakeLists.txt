@@ -2,7 +2,7 @@ if(ENABLE_PROFILER)
 	set(PROFILER ${CURRENT_HEADER_DIR}/Profiler.h ${CURRENT_SOURCE_DIR}/Profiler.cpp)
 endif()
 
-add_library(hyperion-utils
+add_library(hyperion-utils STATIC
 	# Global defines/signal sharing
 	${CMAKE_SOURCE_DIR}/include/utils/global_defines.h
 	${CMAKE_SOURCE_DIR}/include/utils/Packed.h
@@ -57,6 +57,7 @@ add_library(hyperion-utils
 	${CMAKE_SOURCE_DIR}/include/utils/NetOrigin.h
 	${CMAKE_SOURCE_DIR}/libsrc/utils/NetOrigin.cpp
 	${CMAKE_SOURCE_DIR}/include/utils/NetUtils.h
+	${CMAKE_SOURCE_DIR}/include/utils/MdnsUtils.h
 	# Process namespace (Hyperion restart)
 	${CMAKE_SOURCE_DIR}/include/utils/Process.h
 	${CMAKE_SOURCE_DIR}/libsrc/utils/Process.cpp
@@ -102,17 +103,18 @@ add_library(hyperion-utils
 )
 
 target_link_libraries(hyperion-utils
-	Qt${QT_VERSION_MAJOR}::Core
-	Qt${QT_VERSION_MAJOR}::Gui
-	Qt${QT_VERSION_MAJOR}::Network
+	PUBLIC
+		Qt${QT_VERSION_MAJOR}::Core
+		Qt${QT_VERSION_MAJOR}::Gui
+		Qt${QT_VERSION_MAJOR}::Network
 )
 
 if(WIN32)
-	target_link_libraries(hyperion-utils dbghelp)
+	target_link_libraries(hyperion-utils PRIVATE dbghelp)
 endif()
 
 if(UNIX AND NOT APPLE)
-	target_link_libraries(hyperion-utils atomic)
+	target_link_libraries(hyperion-utils PRIVATE atomic)
 endif()
 
 if(ENABLE_EFFECTENGINE)

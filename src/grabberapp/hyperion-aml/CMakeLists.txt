@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10.0)
-project(hyperion-aml)
+project(hyperion-aml VERSION ${PROJECT_VERSION})
 
 add_executable(${PROJECT_NAME}
 	AmlogicWrapper.h
@@ -15,19 +15,20 @@ add_executable(${PROJECT_NAME}
 target_include_directories(${PROJECT_NAME} PRIVATE ${GRABBERAPP_INCLUDE_DIR})
 
 target_link_libraries(${PROJECT_NAME}
-	commandline
-	hyperion-utils
-	flatbufconnect
-	amlogic-grabber
-	framebuffer-grabber
-	Qt${QT_VERSION_MAJOR}::Widgets
-	dl
+	PRIVATE
+		commandline
+		hyperion-utils
+		flatbufconnect
+		amlogic-grabber
+		framebuffer-grabber
+		Qt${QT_VERSION_MAJOR}::Widgets
+		dl
 )
 
 if(ENABLE_MDNS)
-	target_link_libraries(${PROJECT_NAME} mdns)
+	target_link_libraries(${PROJECT_NAME} PRIVATE mdns)
 else()
-	target_link_libraries(${PROJECT_NAME} ssdp)
+	target_link_libraries(${PROJECT_NAME} PRIVATE ssdp)
 endif()
 
 install(TARGETS ${PROJECT_NAME} DESTINATION "share/hyperion/bin" COMPONENT "hyperion_aml" OPTIONAL)

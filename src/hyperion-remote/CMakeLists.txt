@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10.0)
-project(hyperion-remote)
+project(hyperion-remote VERSION ${PROJECT_VERSION})
 
 add_executable(${PROJECT_NAME}
 	JsonConnection.h
@@ -9,22 +9,20 @@ add_executable(${PROJECT_NAME}
 )
 
 target_link_libraries(${PROJECT_NAME}
-	commandline
-	Qt${QT_VERSION_MAJOR}::Widgets
+	PRIVATE
+		commandline
+		hyperion-utils
+		Qt${QT_VERSION_MAJOR}::Widgets
 )
 
 if(ENABLE_MDNS)
-	target_link_libraries(${PROJECT_NAME} mdns)
+	target_link_libraries(${PROJECT_NAME} PRIVATE mdns)
 else()
-	target_link_libraries(${PROJECT_NAME} ssdp)
+	target_link_libraries(${PROJECT_NAME} PRIVATE ssdp)
 endif()
 
-target_link_libraries(${PROJECT_NAME}
-	hyperion-utils
-)
-
 if(ENABLE_EFFECTENGINE)
-	target_link_libraries(${PROJECT_NAME} effectengine)
+	target_link_libraries(${PROJECT_NAME} PRIVATE effectengine)
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")

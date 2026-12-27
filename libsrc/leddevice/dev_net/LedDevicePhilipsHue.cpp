@@ -8,8 +8,10 @@
 #include "qendian.h"
 
 #include <ssdp/SSDPDiscover.h>
-#include <utils/NetUtils.h>
 #include <utils/QStringUtils.h>
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace
@@ -1397,7 +1399,7 @@ QJsonObject LedDevicePhilipsHueBridge::getProperties(const QJsonObject &params)
 		properties.insert("properties", bridgeDetails.object());
 		properties.insert("isEntertainmentReady", _isHueEntertainmentReady);
 		properties.insert("isAPIv2Ready", _isAPIv2Ready);
-		
+
 		return properties;
 	}
 
@@ -1425,7 +1427,7 @@ QJsonObject LedDevicePhilipsHueBridge::getProperties(const QJsonObject &params)
 	properties.insert("properties", response.getBody().object());
 	properties.insert("isEntertainmentReady", _isHueEntertainmentReady);
 	properties.insert("isAPIv2Ready", _isAPIv2Ready);
-	
+
 	return properties;
 }
 
@@ -2121,7 +2123,7 @@ bool LedDevicePhilipsHue::getStreamGroupState()
 			this->setInError("No Entertainment/Streaming details in Group found");
 		}
 		else
-	
+
 		{
 			QJsonObject group = groups[0].toObject();
 			QString streamStaus = group.value(API_STREAM_STATUS).toString();
@@ -2353,7 +2355,7 @@ int LedDevicePhilipsHue::writeStreamData(const QVector<ColorRgb> &ledValues, boo
 		msg.reserve(static_cast<int>(HEADER_V2.size() + ENTERTAINMENT_ID_SIZE + PAYLOAD_PER_CHANNEL_V2.size() * _lights.size()));
 		msg.append(reinterpret_cast<const char *>(HEADER_V2.data()), static_cast<int>(HEADER_V2.size()));
 
-		QByteArray entertainmentID (_groupId.toLocal8Bit(),ENTERTAINMENT_ID_SIZE); 
+		QByteArray entertainmentID (_groupId.toLocal8Bit(),ENTERTAINMENT_ID_SIZE);
 		msg.append(entertainmentID);
 
 		auto maxChannels = static_cast<uint8_t>(ledValues.size());

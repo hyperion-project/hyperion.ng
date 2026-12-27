@@ -1,6 +1,6 @@
 add_subdirectory(base)
 
-add_library(grabber
+add_library(grabber STATIC
 	${CMAKE_SOURCE_DIR}/include/grabber/GrabberTrace.h
 	${CMAKE_SOURCE_DIR}/libsrc/grabber/GrabberTrace.cpp
 )

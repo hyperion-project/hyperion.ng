@@ -1,4 +1,5 @@
-project(hyperiond)
+cmake_minimum_required(VERSION 3.10.0)
+project(hyperiond VERSION ${PROJECT_VERSION})
 
 #####################################
 ############ Preparation ############
@@ -60,48 +61,50 @@ add_executable(${PROJECT_NAME} WIN32 MACOSX_BUNDLE
 find_package(OpenSSL QUIET)
 find_package(Qt${QT_VERSION_MAJOR} COMPONENTS DBus QUIET)
 target_link_libraries(${PROJECT_NAME}
-	commandline
-	hyperion
-	jsonserver
-	webserver
-	ssdp
-	database
-	resources
-	events
-	# Qt
-	Qt${QT_VERSION_MAJOR}::Core
-	Qt${QT_VERSION_MAJOR}::Gui
-	Qt${QT_VERSION_MAJOR}::Network
-	Qt${QT_VERSION_MAJOR}::Widgets
-	$<$<BOOL:${Qt${QT_VERSION_MAJOR}DBus_FOUND}>:Qt${QT_VERSION_MAJOR}::DBus>
-	# Grabber
-	$<$<BOOL:${ENABLE_AMLOGIC}>:amlogic-grabber>
-	$<$<BOOL:${ENABLE_DISPMANX}>:dispmanx-grabber>
-	$<$<BOOL:${ENABLE_DX}>:directx-grabber>
-	$<$<BOOL:${ENABLE_DDA}>:dda-grabber>
-	$<$<BOOL:${ENABLE_DRM}>:drm-grabber>
-	$<$<BOOL:${ENABLE_FB}>:framebuffer-grabber>
-	$<$<BOOL:${ENABLE_MF}>:mf-grabber>
-	$<$<BOOL:${ENABLE_OSX}>:osx-grabber>
-	$<$<BOOL:${ENABLE_QT}>:qt-grabber>
-	$<$<BOOL:${ENABLE_V4L2}>:v4l2-grabber>
-	$<$<BOOL:${ENABLE_X11}>:x11-grabber>
-	$<$<BOOL:${ENABLE_XCB}>:xcb-grabber>
-	$<$<BOOL:${ENABLE_WAYLAND}>:wayland-grabber>
-	$<$<BOOL:${ENABLE_GAMESCOPE}>:gamescope-grabber>
-	$<$<BOOL:${ENABLE_AUDIO}>:audio-grabber>
-	# Input
-	$<$<BOOL:${ENABLE_FLATBUF_SERVER}>:flatbufserver>
-	$<$<BOOL:${ENABLE_PROTOBUF_SERVER}>:protoserver>
-	$<$<BOOL:${ENABLE_CEC}>:cechandler>
-	# Services
-	$<$<BOOL:${ENABLE_MDNS}>:mdns>
+	PRIVATE
+		commandline
+		hyperion
+		jsonserver
+		webserver
+		ssdp
+		database
+		resources
+		events
+		# Qt
+		Qt${QT_VERSION_MAJOR}::Core
+		Qt${QT_VERSION_MAJOR}::Gui
+		Qt${QT_VERSION_MAJOR}::Network
+		Qt${QT_VERSION_MAJOR}::Widgets
+		$<$<BOOL:${Qt${QT_VERSION_MAJOR}DBus_FOUND}>:Qt${QT_VERSION_MAJOR}::DBus>
+		# Grabber
+		$<$<BOOL:${ENABLE_AMLOGIC}>:amlogic-grabber>
+		$<$<BOOL:${ENABLE_DISPMANX}>:dispmanx-grabber>
+		$<$<BOOL:${ENABLE_DX}>:directx-grabber>
+		$<$<BOOL:${ENABLE_DDA}>:dda-grabber>
+		$<$<BOOL:${ENABLE_DRM}>:drm-grabber>
+		$<$<BOOL:${ENABLE_FB}>:framebuffer-grabber>
+		$<$<BOOL:${ENABLE_MF}>:mf-grabber>
+		$<$<BOOL:${ENABLE_OSX}>:osx-grabber>
+		$<$<BOOL:${ENABLE_QT}>:qt-grabber>
+		$<$<BOOL:${ENABLE_V4L2}>:v4l2-grabber>
+		$<$<BOOL:${ENABLE_X11}>:x11-grabber>
+		$<$<BOOL:${ENABLE_XCB}>:xcb-grabber>
+		$<$<BOOL:${ENABLE_WAYLAND}>:wayland-grabber>
+		$<$<BOOL:${ENABLE_GAMESCOPE}>:gamescope-grabber>
+		$<$<BOOL:${ENABLE_AUDIO}>:audio-grabber>
+		# Input
+		$<$<BOOL:${ENABLE_FLATBUF_SERVER}>:flatbufserver>
+		$<$<BOOL:${ENABLE_PROTOBUF_SERVER}>:protoserver>
+		$<$<BOOL:${ENABLE_CEC}>:cechandler>
+		# Services
+		$<$<BOOL:${ENABLE_MDNS}>:mdns>
 )
 
 if(ENABLE_EFFECTENGINE AND TARGET python)
 	target_link_libraries(${PROJECT_NAME}
-		effectengine
-		python
+		PRIVATE
+			effectengine
+			python
 	)
 endif()
 
@@ -159,7 +162,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "Linux")
 	  set(ICONS_FROM "${CMAKE_SOURCE_DIR}/resources/icons/hyperion-${size}px.png")
 	  set(ICONS_TO "share/hyperion/icons/${size}x${size}/apps/")
 	  install(FILES ${ICONS_FROM} DESTINATION ${ICONS_TO} RENAME "hyperion.png" COMPONENT "Hyperion")
-	endforeach(size)
+	endforeach()
 
 	# install desktop/appstream file
 	install(FILES ${CMAKE_SOURCE_DIR}/cmake/linux/desktop/hyperion.metainfo.xml DESTINATION "share/hyperion/desktop" COMPONENT "Hyperion")

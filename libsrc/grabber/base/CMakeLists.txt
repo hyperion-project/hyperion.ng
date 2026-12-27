@@ -1,4 +1,4 @@
-add_library(grabber-base
+add_library(grabber-base STATIC
 	${CMAKE_SOURCE_DIR}/include/grabber/base/Grabber.h
 	${CMAKE_SOURCE_DIR}/include/grabber/base/GrabberWrapper.h
 	${CMAKE_SOURCE_DIR}/libsrc/grabber/base/Grabber.cpp

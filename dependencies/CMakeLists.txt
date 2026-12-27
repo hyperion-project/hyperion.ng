@@ -27,7 +27,7 @@ endif()
 # =============================================================================
 
 if(ENABLE_DEV_USB_HID OR ENABLE_DEV_FTDI)
-	if(USE_SYSTEM_LIBUSB_LIBS OR USE_PRE_BUILT_DEP)
+	if(USE_SYSTEM_LIBUSB_LIBS OR USE_PRE_BUILT_DEPS)
 		find_package(LibUSB REQUIRED)
 	endif()
 
@@ -192,6 +192,7 @@ if(ENABLE_DEV_FTDI)
 		add_library(libftdi STATIC IMPORTED GLOBAL)
 		add_dependencies(libftdi libftdi1)
 		ExternalProject_Get_Property(libftdi1 BINARY_DIR SOURCE_DIR)
+		file(MAKE_DIRECTORY ${SOURCE_DIR}/src)
 		set_target_properties(libftdi PROPERTIES
 			IMPORTED_LOCATION ${BINARY_DIR}/src/libftdi1${CMAKE_STATIC_LIBRARY_SUFFIX}
 			INTERFACE_INCLUDE_DIRECTORIES ${SOURCE_DIR}/src

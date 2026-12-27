@@ -1,7 +1,9 @@
 #include "LedDeviceUdpRaw.h"
 
-#include <utils/NetUtils.h>
 #include "utils/RgbToRgbw.h"
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace {
@@ -32,7 +34,7 @@ bool LedDeviceUdpRaw::init(const QJsonObject &deviceConfig)
 	_port = deviceConfig[CONFIG_PORT].toInt(RAW_DEFAULT_PORT);
 
 	Debug(_log, "Hostname/IP       : %s", QSTRING_CSTR(_hostName) );
-	Debug(_log, "Port              : %d", _port );	
+	Debug(_log, "Port              : %d", _port );
 
 	// Initialize white algorithm
 	QString whiteAlgorithmStr = deviceConfig["whiteAlgorithm"].toString("white_off");
@@ -59,7 +61,7 @@ bool LedDeviceUdpRaw::init(const QJsonObject &deviceConfig)
 int LedDeviceUdpRaw::open()
 {
 	_isDeviceReady = false;
-	this->setIsRecoverable(true);	
+	this->setIsRecoverable(true);
 
 	if (_hostName.isNull())
 	{

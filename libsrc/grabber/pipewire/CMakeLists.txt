@@ -27,7 +27,7 @@ target_include_directories(pipewire-frame-source
 # Wayland grabber (xdg-desktop-portal + PipeWire)
 # ---------------------------------------------------------------------------
 if(ENABLE_WAYLAND)
-	add_library(wayland-grabber
+	add_library(wayland-grabber STATIC
 		${CMAKE_SOURCE_DIR}/include/grabber/pipewire/WaylandGrabber.h
 		${CMAKE_SOURCE_DIR}/include/grabber/pipewire/WaylandWrapper.h
 		${CMAKE_SOURCE_DIR}/libsrc/grabber/pipewire/PortalScreenCast.cpp
@@ -37,18 +37,20 @@ if(ENABLE_WAYLAND)
 	)
 
 	target_link_libraries(wayland-grabber
-		grabber-base
-		pipewire-frame-source
-		Qt${QT_VERSION_MAJOR}::DBus
-		PkgConfig::PIPEWIRE
+		PUBLIC
+			grabber-base
+		PRIVATE
+			pipewire-frame-source
+			Qt${QT_VERSION_MAJOR}::DBus
+			PkgConfig::PIPEWIRE
 	)
-endif(ENABLE_WAYLAND)
+endif()
 
 # ---------------------------------------------------------------------------
 # Gamescope grabber (direct PipeWire, no portal)
 # ---------------------------------------------------------------------------
 if(ENABLE_GAMESCOPE)
-	add_library(gamescope-grabber
+	add_library(gamescope-grabber STATIC
 		${CMAKE_SOURCE_DIR}/include/grabber/pipewire/GamescopeGrabber.h
 		${CMAKE_SOURCE_DIR}/include/grabber/pipewire/GamescopeWrapper.h
 		${CMAKE_SOURCE_DIR}/libsrc/grabber/pipewire/GamescopeGrabber.cpp
@@ -56,8 +58,10 @@ if(ENABLE_GAMESCOPE)
 	)
 
 	target_link_libraries(gamescope-grabber
-		grabber-base
-		pipewire-frame-source
-		PkgConfig::PIPEWIRE
+		PUBLIC
+			grabber-base
+		PRIVATE
+			pipewire-frame-source
+			PkgConfig::PIPEWIRE
 	)
-endif(ENABLE_GAMESCOPE)
+endif()

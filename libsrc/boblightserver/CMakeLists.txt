@@ -1,4 +1,4 @@
-add_library(boblightserver
+add_library(boblightserver STATIC
 	${CMAKE_SOURCE_DIR}/include/boblightserver/BoblightServer.h
 	${CMAKE_SOURCE_DIR}/libsrc/boblightserver/BoblightServer.cpp
 	${CMAKE_SOURCE_DIR}/include/boblightserver/BoblightClientConnection.h
@@ -6,7 +6,9 @@ add_library(boblightserver
 )
 
 target_link_libraries(boblightserver
-	hyperion-interface
-	hyperion-utils
-	$<$<BOOL:${ENABLE_MDNS}>:mdns>
+	PUBLIC
+		hyperion-utils
+	PRIVATE
+		hyperion-interface
+		$<$<BOOL:${ENABLE_MDNS}>:mdns>
 )
