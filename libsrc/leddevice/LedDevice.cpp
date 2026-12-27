@@ -515,6 +515,11 @@ int LedDevice::writeColor(const ColorRgb& color, int numberOfWrites)
 		{
 			wait(_latchTime_ms);
 		}
+		// The device can be switched on again while powerOff() waits. Do not overwrite the new values.
+		if (_isSwitchOffInProgress && _isOn)
+		{
+			return 0;
+		}
 		_lastLedValues = QVector<ColorRgb>(_ledCount, color);
 		rc = write(_lastLedValues);
 	}

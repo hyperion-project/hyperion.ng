@@ -59,7 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Hyperion - A FlatBuffer client that disconnects while Hyperion stops no longer crashes the daemon (SIGSEGV in EffectEngine::channelCleared) - _Thanks to @dnehring7_
   - UDP-RAW, DDP and WLED - LEDs with a white channel (RGBW) no longer get wrong colours from memory that was already freed
   - LedDevice - A device that rewrites its LEDs (e.g. Philips Hue with the Entertainment API) no longer ignores all colours when there was no source during the first rewrite interval (#2116)
-  - LedDevice - The last LED update is no longer lost, if it arrives while the device is still being written to or before its latch time is over
+  - LedDevice - The last LED update is no longer lost, if it arrives while the device is still being written to, before its latch time is over or while the device is being switched off
   - LedDevice - Disabling the device cancels a pending enable retry, so the retry cannot reopen a device that was switched off - _Thanks to @dnehring7_
   - LedDevice - A recoverable error while switching on an enabled device (e.g. a network timeout when a source becomes available again) is retried, instead of leaving the device disabled until it is re-enabled by hand
   - LinearColorSmoothing - Changing the LED count (LED device or layout) while colours fade no longer reads or writes past the end of the smoothing buffers, which crashed Hyperion

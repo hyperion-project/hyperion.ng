@@ -279,5 +279,26 @@ int main(int argc, char** argv)
 		assert(device.writtenValues == blue);
 	}
 
+	// Values for a device that is switched on again while it is still being switched off are not
+	// overwritten with black.
+	{
+		QJsonObject latchConfig = config();
+		latchConfig["latchTime"] = 50;
+		FakeLedDevice device(latchConfig);
+		device.start();
+		waitMs(60);
+		device.updateLeds(red);
+		waitMs(60);
+		QTimer::singleShot(10, &device, [&]() {
+			device.switchOn();
+			device.updateLeds(blue);
+		});
+		device.switchOff();
+		waitMs(100);
+		assert(device.writtenValues == blue);
+		device.switchOff();
+		assert(device.writtenValues == QVector<ColorRgb>{ColorRgb::BLACK});
+	}
+
 	return 0;
 }
