@@ -48,6 +48,16 @@ namespace {
 
 } //End of constants
 
+namespace {
+struct PendingFlagGuard {
+	std::atomic<bool>& flag;
+	explicit PendingFlagGuard(std::atomic<bool>& f) : flag(f) {}
+	~PendingFlagGuard() { flag.store(false); }
+	PendingFlagGuard(const PendingFlagGuard&) = delete;
+	PendingFlagGuard& operator=(const PendingFlagGuard&) = delete;
+};
+} // namespace
+
 LedDevice::LedDevice(const QJsonObject& deviceConfig, QObject* parent)
 	: QObject(parent)
 	, _devConfig(deviceConfig)
@@ -330,15 +340,18 @@ void LedDevice::stopEnableAttemptsTimer()
 
 int LedDevice::updateLeds(const QVector<ColorRgb>& ledValues)
 {
-	trackDevice(leddevice_write, "Update LED values on") << (_isLedUpdatePending.load() ? ", but skipping update as an LED update is pending." : "will be executed.");
-	// Take the LED update into a shared buffer and return quickly
+	// Latest-frame-wins: overwrite buffer without queueing, preserving SLA.
 	{
 		QMutexLocker locker(&_ledBufferMutex);
 		_ledUpdateBuffer = ledValues;
 	}
+	_hasPendingFrame.store(true);
 
-	// If a frame processing is NOT already scheduled, schedule one.
-	if (!_isLedUpdatePending.exchange(true))
+	const bool alreadyPending = _isLedUpdatePending.exchange(true);
+	trackDevice(leddevice_write, "Update LED values on")
+		<< (alreadyPending ? ", coalescing into pending LED update." : "will be executed.");
+
+	if (!alreadyPending)
 	{
 		QTimer::singleShot(0, this, &LedDevice::processLedUpdate);
 	}
@@ -348,54 +361,72 @@ int LedDevice::updateLeds(const QVector<ColorRgb>& ledValues)
 
 void LedDevice::processLedUpdate()
 {
+	PendingFlagGuard guard(_isLedUpdatePending);
+
 	QVector<ColorRgb> valuesToProcess;
 	{
 		QMutexLocker locker(&_ledBufferMutex);
 		valuesToProcess = _ledUpdateBuffer;
 	}
+	_hasPendingFrame.store(false);
 
 	writeLedUpdate(valuesToProcess);
 
-	_isLedUpdatePending.store(false);
+	// Tail-frame wake-up: if a newer frame arrived during writeLedUpdate(),
+	// schedule one more pass so the final state isn't stranded at burst end.
+	if (_hasPendingFrame.load() && !_isLedUpdatePending.exchange(true))
+	{
+		QTimer::singleShot(0, this, &LedDevice::processLedUpdate);
+	}
 }
 
 int LedDevice::writeLedUpdate(const QVector<ColorRgb>& ledValues)
 {
 	if (!_isEnabled || !_isOn || !_isDeviceReady || _isDeviceInError)
 	{
-		// LedDevice NOT ready!
-		trackDevice(leddevice_flow, "Not ready writing LED values on") << QString("Status: isEnabled=%1 isOn=%2 isDeviceReady=%3 isDeviceInError=%4")
-									.arg(_isEnabled)
-									.arg(_isOn)
-									.arg(_isDeviceReady)
-									.arg(_isDeviceInError);
+		trackDevice(leddevice_flow, "Not ready writing LED values on")
+			<< QString("Status: isEnabled=%1 isOn=%2 isDeviceReady=%3 isDeviceInError=%4")
+				   .arg(_isEnabled)
+				   .arg(_isOn)
+				   .arg(_isDeviceReady)
+				   .arg(_isDeviceInError);
 		return -1;
 	}
 
-	qint64 const elapsedTimeMs = _lastWriteTime.msecsTo(QDateTime::currentDateTime());
-	trackDevice(leddevice_write, "Writing LED values to") << QString("Time since last write: %1 ms, Latch time: %2 ms, number of LEDs: %3")
-									.arg(elapsedTimeMs)
-									.arg(_latchTime_ms)
-									.arg(ledValues.size());
+	qint64 elapsedTimeMs = 0;
+	{
+		QMutexLocker locker(&_lastLedMutex);
+		elapsedTimeMs = _lastWriteTime.msecsTo(QDateTime::currentDateTime());
+	}
+
+	trackDevice(leddevice_write, "Writing LED values to")
+		<< QString("Time since last write: %1 ms, Latch time: %2 ms, number of LEDs: %3")
+			   .arg(elapsedTimeMs)
+			   .arg(_latchTime_ms)
+			   .arg(ledValues.size());
 
 	if (_latchTime_ms > 0 && elapsedTimeMs < _latchTime_ms)
 	{
-		// Skip write as elapsedTime < latchTime
 		if (_isRefreshEnabled)
 		{
-			//Stop timer to allow for next non-refresh update
 			this->stopRefreshTimer();
 		}
 		return 0;
 	}
 
-	int const result = write(ledValues);
-	_lastWriteTime = QDateTime::currentDateTime();
+	const int result = write(ledValues);
 
-	// if device requires refreshing, save Led-Values and restart the timer
+	{
+		QMutexLocker locker(&_lastLedMutex);
+		_lastWriteTime = QDateTime::currentDateTime();
+		if (_isRefreshEnabled && _isEnabled)
+		{
+			_lastLedValues = ledValues;
+		}
+	}
+
 	if (_isRefreshEnabled && _isEnabled)
 	{
-		_lastLedValues = ledValues;
 		this->startRefreshTimer();
 	}
 
@@ -404,36 +435,50 @@ int LedDevice::writeLedUpdate(const QVector<ColorRgb>& ledValues)
 
 int LedDevice::rewriteLEDs()
 {
-	trackDevice(leddevice_write, "Rewriting LED values") << (_isLedUpdatePending.load() ? ", but skipping update as an LED update is pending." : "will be executed.");
 	bool expected = false;
 	if (!_isLedUpdatePending.compare_exchange_strong(expected, true))
 	{
-		// The flag was already true, meaning a write from updateLeds/processFrame is currently in progress or scheduled.
-		// We can safely skip this refresh, as the other write will restart the timer.
+		trackDevice(leddevice_write, "Rewriting LED values")
+			<< ", skipping because an LED update is pending.";
 		return 0;
 	}
 
+	PendingFlagGuard guard(_isLedUpdatePending);
+
 	if (!(_isEnabled && _isOn && _isDeviceReady && !_isDeviceInError))
 	{
-		trackDevice(leddevice_write, "Not ready rewriting LED values on") << QString("Status: isEnabled=%1 isOn=%2 isDeviceReady=%3 isDeviceInError=%4")
-									.arg(_isEnabled)
-									.arg(_isOn)
-									.arg(_isDeviceReady)
-									.arg(_isDeviceInError);
-		// If Device is not ready stop timer
+		trackDevice(leddevice_write, "Not ready rewriting LED values on")
+		    << QString("Status: isEnabled=%1 isOn=%2 isDeviceReady=%3 isDeviceInError=%4")
+		           .arg(_isEnabled)
+		           .arg(_isOn)
+		           .arg(_isDeviceReady)
+		           .arg(_isDeviceInError);
 		this->stopRefreshTimer();
-		_isLedUpdatePending.store(false);
 		return -1;
 	}
 
+	QVector<ColorRgb> valuesToRewrite;
+	{
+		QMutexLocker locker(&_lastLedMutex);
+		valuesToRewrite = _lastLedValues;
+	}
+
 	int rc {0};
-	if (!_lastLedValues.empty())
+	if (!valuesToRewrite.isEmpty())
 	{
 		trackDevice(leddevice_write, "Rewriting LED values");
-		rc = write(_lastLedValues);
+		rc = write(valuesToRewrite);
+		{
+			QMutexLocker locker(&_lastLedMutex);
+			_lastWriteTime = QDateTime::currentDateTime();
+		}
 	}
-	// Also without values to rewrite: updateLeds() drops all updates while the flag is set.
-	_isLedUpdatePending.store(false);
+
+	// Keep single-shot refresh timers alive if the device requires periodic refresh.
+	if (_isRefreshEnabled && _isEnabled)
+	{
+		this->startRefreshTimer();
+	}
 
 	return rc;
 }

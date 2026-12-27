@@ -624,12 +624,14 @@ private:
 	QVector<ColorRgb> _lastLedValues;
 
 	std::atomic<bool> _isLedUpdatePending{ false };
+	std::atomic<bool> _hasPendingFrame{ false };
 	std::atomic<bool> _isSwitchOffInProgress{ false };
 	std::atomic<bool> _isStopDeferred{ false };
 	QMetaObject::Connection _stopDeferredConnection;
 
 	// The mutex now ONLY protects the data buffer.
 	QMutex _ledBufferMutex;
+	QMutex _lastLedMutex;
 	QVector<ColorRgb> _ledUpdateBuffer;
 };
 
