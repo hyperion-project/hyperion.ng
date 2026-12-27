@@ -392,8 +392,9 @@ int LedDevice::writeLedUpdate(const QVector<ColorRgb>& ledValues)
 	int const result = write(ledValues);
 	_lastWriteTime = QDateTime::currentDateTime();
 
-	// if device requires refreshing, save Led-Values and restart the timer
-	if (_isRefreshEnabled && _isEnabled)
+	// if device requires refreshing, save Led-Values and restart the timer, but keep black if the device
+	// was switched off during the write
+	if (_isRefreshEnabled && _isEnabled && _isOn)
 	{
 		_lastLedValues = ledValues;
 		this->startRefreshTimer();
@@ -630,7 +631,7 @@ bool LedDevice::switchOff()
 
 				// A device with a rewrite time does not stay black on its own. Continue rewriting while the
 				// device is only switched off, e.g. as there is no source, but not if it is being disabled.
-				if (_isEnabled && _isRefreshEnabled && !_isStayOnAfterStreaming)
+				if (_isEnabled && !_isOn && _isRefreshEnabled && !_isStayOnAfterStreaming)
 				{
 					_lastLedValues = QVector<ColorRgb>(_ledCount, ColorRgb::BLACK);
 					_isBlackRewritten = true;

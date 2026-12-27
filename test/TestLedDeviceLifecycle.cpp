@@ -1,3 +1,4 @@
+#include <leddevice/LedDevice.h>
 #include <leddevice/LedDeviceWrapper.h>
 
 #include <QCoreApplication>
@@ -10,6 +11,26 @@
 #include <iostream>
 
 #include <utils/MemoryTracker.h>
+
+// A device that is switched off while it writes, as a write that waits for the device can run an event loop
+class SwitchedOffDevice : public LedDevice
+{
+public:
+	explicit SwitchedOffDevice(const QJsonObject& config) : LedDevice(config) {}
+
+	QVector<ColorRgb> writtenValues;
+
+protected:
+	int write(const QVector<ColorRgb>& ledValues) override
+	{
+		writtenValues = ledValues;
+		if (ledValues.first() != ColorRgb::BLACK)
+		{
+			switchOff();
+		}
+		return 0;
+	}
+};
 
 int main(int argc, char** argv)
 {
@@ -119,6 +140,18 @@ int main(int argc, char** argv)
 		wrapper.stopDevice();
 		return 1;
 	}
+
+	SwitchedOffDevice switchedOffDevice(rewriteConfig);
+	switchedOffDevice.start();
+	switchedOffDevice.updateLeds({ColorRgb::RED});
+	wait(200);
+	if (switchedOffDevice.writtenValues != QVector<ColorRgb>{ColorRgb::BLACK})
+	{
+		std::cerr << "LED device switched off during a write is not kept black\n";
+		wrapper.stopDevice();
+		return 1;
+	}
+
 	wrapper.handleComponentState(hyperion::COMP_LEDDEVICE, false);
 	wait(120);
 	const qsizetype linesDisabled = writtenLines().size();
