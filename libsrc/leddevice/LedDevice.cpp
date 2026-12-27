@@ -259,7 +259,7 @@ void LedDevice::startRefreshTimer()
 	if (_refreshTimerInterval_ms > 0)
 	{
 		trackDevice(leddevice_flow, "Starting refresh timer") << ", interval:" << _refreshTimerInterval_ms << "ms";
-		if (_isDeviceReady && _isOn)
+		if (_isDeviceReady && (_isOn || _isBlackRewritten))
 		{
 			// setup refreshTimer
 			if (_refreshTimer == nullptr)
@@ -413,7 +413,7 @@ int LedDevice::rewriteLEDs()
 		return 0;
 	}
 
-	if (!(_isEnabled && _isOn && _isDeviceReady && !_isDeviceInError))
+	if (!(_isEnabled && (_isOn || _isBlackRewritten) && _isDeviceReady && !_isDeviceInError))
 	{
 		trackDevice(leddevice_write, "Not ready rewriting LED values on") << QString("Status: isEnabled=%1 isOn=%2 isDeviceReady=%3 isDeviceInError=%4")
 									.arg(_isEnabled)
@@ -613,6 +613,7 @@ bool LedDevice::switchOff()
 
 	// Disable device to ensure no standard LED updates are written/processed
 	_isOn = false;
+	_isBlackRewritten = false;
 
 	if (_isDeviceReady)
 	{
@@ -626,6 +627,15 @@ bool LedDevice::switchOff()
 			if (powerOff())
 			{
 				Info(_log, "Device %s is OFF", QSTRING_CSTR(_activeDeviceType));
+
+				// A device with a rewrite time does not stay black on its own. Continue rewriting while the
+				// device is only switched off, e.g. as there is no source, but not if it is being disabled.
+				if (_isEnabled && _isRefreshEnabled && !_isStayOnAfterStreaming)
+				{
+					_lastLedValues = QVector<ColorRgb>(_ledCount, ColorRgb::BLACK);
+					_isBlackRewritten = true;
+					this->startRefreshTimer();
+				}
 			}
 			else
 			{

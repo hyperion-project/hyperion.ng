@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <QThread>
@@ -78,5 +79,56 @@ int main(int argc, char** argv)
 		std::cerr << "Stopping an already stopped LED device failed\n";
 		return 1;
 	}
+
+	// A device with a rewrite time is kept black while it is switched off, but not after it was disabled
+	QJsonObject rewriteConfig = config;
+	rewriteConfig[QStringLiteral("rewriteTime")] = 50;
+	auto writtenLines = [&directory]() {
+		QCoreApplication::processEvents();
+		QFile file(directory.filePath(QStringLiteral("leds.txt")));
+		return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed().split('\n') : QByteArrayList();
+	};
+	auto wait = [](int milliseconds) {
+		QElapsedTimer timer;
+		timer.start();
+		while (timer.elapsed() < milliseconds)
+		{
+			QCoreApplication::processEvents();
+			QThread::msleep(1);
+		}
+	};
+
+	if (!wrapper.createLedDevice(rewriteConfig) || !waitForEnabled())
+	{
+		std::cerr << "LED device with a rewrite time failed to start\n";
+		wrapper.stopDevice();
+		return 1;
+	}
+	emit wrapper.updateLeds({ColorRgb::RED});
+	wait(120);
+	const QByteArray redLine = writtenLines().last();
+	emit wrapper.switchOff();
+	wait(120);
+	const QByteArrayList linesOff = writtenLines();
+	wait(300);
+	const QByteArrayList linesRewritten = writtenLines();
+	if (wrapper.isOn() || !wrapper.isEnabled() || linesOff.last() == redLine
+		|| linesRewritten.size() < linesOff.size() + 3 || linesRewritten.last() != linesOff.last())
+	{
+		std::cerr << "Switched off LED device is not kept black\n";
+		wrapper.stopDevice();
+		return 1;
+	}
+	wrapper.handleComponentState(hyperion::COMP_LEDDEVICE, false);
+	wait(120);
+	const qsizetype linesDisabled = writtenLines().size();
+	wait(200);
+	if (wrapper.isEnabled() || writtenLines().size() != linesDisabled)
+	{
+		std::cerr << "Disabled LED device is still written to\n";
+		wrapper.stopDevice();
+		return 1;
+	}
+	wrapper.stopDevice();
 	return 0;
 }

@@ -613,6 +613,9 @@ private:
 	/// Is last write refreshing enabled?
 	bool _isRefreshEnabled;
 
+	/// Is black rewritten, while the device is enabled, but switched off?
+	bool _isBlackRewritten{ false };
+
 	/// Is device to be enabled during start
 	bool _isAutoStart;
 
