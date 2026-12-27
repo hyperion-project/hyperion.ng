@@ -580,6 +580,12 @@ private:
 	///
 	int writeLedUpdate(const QVector<ColorRgb>& ledValues);
 
+	/// @brief Get the time to wait until the device can be written to again.
+	///
+	/// @return Remaining latch time in milliseconds, 0 if the device can be written to
+	///
+	int getRemainingLatchTime();
+
 	/// @brief Start a new refresh cycle
 	void startRefreshTimer();
 

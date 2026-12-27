@@ -344,8 +344,8 @@ int LedDevice::updateLeds(const QVector<ColorRgb>& ledValues)
 	{
 		QMutexLocker locker(&_ledBufferMutex);
 		_ledUpdateBuffer = ledValues;
+		_hasPendingFrame.store(true);
 	}
-	_hasPendingFrame.store(true);
 
 	const bool alreadyPending = _isLedUpdatePending.exchange(true);
 	trackDevice(leddevice_write, "Update LED values on")
@@ -361,23 +361,47 @@ int LedDevice::updateLeds(const QVector<ColorRgb>& ledValues)
 
 void LedDevice::processLedUpdate()
 {
-	PendingFlagGuard guard(_isLedUpdatePending);
+	// The device must not be written to before its latch time is over. Keep the update pending until then
+	// instead of dropping it, as it may be the last one.
+	const int remainingLatchTimeMs = getRemainingLatchTime();
+	if (remainingLatchTimeMs > 0)
+	{
+		QTimer::singleShot(remainingLatchTimeMs, this, &LedDevice::processLedUpdate);
+		return;
+	}
 
 	QVector<ColorRgb> valuesToProcess;
 	{
 		QMutexLocker locker(&_ledBufferMutex);
 		valuesToProcess = _ledUpdateBuffer;
+		_hasPendingFrame.store(false);
 	}
-	_hasPendingFrame.store(false);
 
-	writeLedUpdate(valuesToProcess);
+	{
+		PendingFlagGuard const guard(_isLedUpdatePending);
+		writeLedUpdate(valuesToProcess);
+	}
 
 	// Tail-frame wake-up: if a newer frame arrived during writeLedUpdate(),
 	// schedule one more pass so the final state isn't stranded at burst end.
+	// The guard above must have cleared the pending flag before this check.
 	if (_hasPendingFrame.load() && !_isLedUpdatePending.exchange(true))
 	{
 		QTimer::singleShot(0, this, &LedDevice::processLedUpdate);
 	}
+}
+
+int LedDevice::getRemainingLatchTime()
+{
+	QMutexLocker const locker(&_lastLedMutex);
+	const qint64 elapsedTimeMs = _lastWriteTime.msecsTo(QDateTime::currentDateTime());
+
+	// The elapsed time is negative, if the system clock was set back
+	if (elapsedTimeMs < 0 || elapsedTimeMs >= _latchTime_ms)
+	{
+		return 0;
+	}
+	return static_cast<int>(_latchTime_ms - elapsedTimeMs);
 }
 
 int LedDevice::writeLedUpdate(const QVector<ColorRgb>& ledValues)
@@ -404,15 +428,6 @@ int LedDevice::writeLedUpdate(const QVector<ColorRgb>& ledValues)
 			   .arg(elapsedTimeMs)
 			   .arg(_latchTime_ms)
 			   .arg(ledValues.size());
-
-	if (_latchTime_ms > 0 && elapsedTimeMs < _latchTime_ms)
-	{
-		if (_isRefreshEnabled)
-		{
-			this->stopRefreshTimer();
-		}
-		return 0;
-	}
 
 	const int result = write(ledValues);
 
