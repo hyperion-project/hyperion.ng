@@ -50,7 +50,7 @@ const ledDeviceWizardUtils = (() => {
     assignLightPos: function (pos, name) {
       // Retrieve the corresponding position object from the positionMap
       const i = positionMap[pos] || positionMap["lightPosEntire"];
-      i.name = name;
+      i.name = name.toString();
       return i;
     },
     getLayoutPositions: function () {

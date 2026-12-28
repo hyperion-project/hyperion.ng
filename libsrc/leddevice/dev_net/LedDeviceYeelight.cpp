@@ -118,9 +118,14 @@ void YeelightLight::setHostname( const QString &hostName, quint16 port = API_DEF
 	_port =port;
 }
 
-void YeelightLight::setStreamSocket( QTcpSocket* socket )
+void YeelightLight::setStreamSocket(QTcpSocket* socket)
 {
-	_tcpStreamSocket.reset(socket);
+    if (socket != nullptr)
+    {
+        socket->setParent(nullptr);
+    }
+
+    _tcpStreamSocket.reset(socket);
 }
 
 bool YeelightLight::open()
@@ -855,36 +860,59 @@ void YeelightLight::setBrightnessConfig(int min, int max, bool switchoff, int ex
 	_extraTimeDarkness = extraTime;
 }
 
-bool YeelightLight::setMusicMode(bool on, const QHostAddress &hostAddress, int port)
+bool YeelightLight::setMusicMode(bool on, int port)
 {
-	bool rc = false;
-	int musicModeParam = on ? Yeelight::API_METHOD_MUSIC_MODE_ON : Yeelight::API_METHOD_MUSIC_MODE_OFF;
+    bool rc = false;
 
-	QJsonArray paramlist = { musicModeParam };
+    QJsonArray paramlist = { on ? Yeelight::API_METHOD_MUSIC_MODE_ON
+                                : Yeelight::API_METHOD_MUSIC_MODE_OFF };
 
-	if ( on )
-	{
-		paramlist << hostAddress.toString() << port;
+    if (on)
+    {
+        if (_tcpSocket.isNull() ||
+            _tcpSocket->state() != QAbstractSocket::ConnectedState)
+        {
+            setInError("Cannot enable music mode: Yeelight TCP socket is not connected");
+            return false;
+        }
 
-		// Music Mode is only on, if write did not fail nor quota was exceeded
-		if ( writeCommand( getCommand( Yeelight::API_METHOD_MUSIC_MODE, paramlist ) ) > -1 )
-		{
-			_isInMusicMode = on;
-			rc = true;
-		}
-	}
-	else
-	{
-		QJsonArray offParams = { Yeelight::API_METHOD_MUSIC_MODE_OFF };
-		if ( writeCommand( getCommand( Yeelight::API_METHOD_MUSIC_MODE, offParams ) ) > -1 )
-		{
-			_isInMusicMode = false;
-			rc = true;
-		}
-	}
+        // Use the local address selected by the OS for the connection to this bulb.
+        const QHostAddress callbackAddress = _tcpSocket->localAddress();
 
-	qCDebug(leddevice_flow) << "setMusicMode() rc:" << rc << ", isInMusicMode:" << _isInMusicMode;
-	return rc;
+        if (callbackAddress.isNull() ||
+            callbackAddress.protocol() != QAbstractSocket::IPv4Protocol)
+        {
+            setInError(QString("Cannot enable music mode: Invalid callback IPv4 address [%1]")
+                           .arg(callbackAddress.toString()));
+            return false;
+        }
+
+        if (port <= 0)
+        {
+            setInError("Cannot enable music mode: Invalid callback port");
+            return false;
+        }
+
+		qCDebug(leddevice_flow) << "Enabling music mode for bulb"
+		                        << _hostName
+		                        << "using callback"
+		                        << callbackAddress.toString()
+		                        << ":" << port;
+
+		paramlist << callbackAddress.toString() << port;
+    }
+
+    // Music mode is enabled only if the command succeeds and the quota is not exceeded.
+    if (writeCommand(getCommand(Yeelight::API_METHOD_MUSIC_MODE, paramlist)) > -1)
+    {
+        _isInMusicMode = on;
+        rc = true;
+    }
+
+    qCDebug(leddevice_flow) << "setMusicMode() rc:" << rc
+                            << ", isInMusicMode:" << _isInMusicMode;
+
+    return rc;
 }
 
 //---------------------------------------------------------------------------------
@@ -1028,49 +1056,41 @@ bool LedDeviceYeelight::init(const QJsonObject &deviceConfig)
 
 bool LedDeviceYeelight::startMusicModeServer()
 {
-	qCDebug(leddevice_flow) << "Starting MusicModeServer" << QString("enabled [%1], _isDeviceReady [%2]").arg(_isEnabled).arg(_isDeviceReady);
+	qCDebug(leddevice_flow) << "Starting MusicModeServer"
+	                        << QString("enabled [%1], _isDeviceReady [%2]")
+	                               .arg(_isEnabled)
+	                               .arg(_isDeviceReady);
 
-	bool rc = false;
-	if ( _tcpMusicModeServer == nullptr )
+	if (_tcpMusicModeServer == nullptr)
 	{
 		_tcpMusicModeServer.reset(new QTcpServer());
 	}
 
-	if ( ! _tcpMusicModeServer->isListening() )
+	if (!_tcpMusicModeServer->isListening())
 	{
-		if (! _tcpMusicModeServer->listen(QHostAddress::AnyIPv4))
+		if (!_tcpMusicModeServer->listen(QHostAddress::AnyIPv4))
 		{
-			QString errorReason = QString ("Failed to start music mode server: (%1) %2").arg(_tcpMusicModeServer->serverError()).arg( _tcpMusicModeServer->errorString());
-			this->setInError ( errorReason );
-		}
-		else
-		{
-			// use the first non-localhost IPv4 address, IPv6 are not supported by Yeelight currently
-			for (const auto& address : QNetworkInterface::allAddresses())
-			{
-				// is valid when, no loopback, IPv4
-				if (!address.isLoopback() && (address.protocol() == QAbstractSocket::IPv4Protocol))
-				{
-					_musicModeServerAddress = address;
-					break;
-				}
-			}
-			if (_musicModeServerAddress.isNull())
-			{
-				_tcpMusicModeServer->close();
-				auto errorReason = QString ("Network error - failed to resolve IP for music mode server");
-				this->setInError ( errorReason );
-			}
+			const QString errorReason =
+			    QString("Failed to start music mode server: (%1) %2")
+			        .arg(_tcpMusicModeServer->serverError())
+			        .arg(_tcpMusicModeServer->errorString());
+
+			setInError(errorReason);
+			return false;
 		}
 	}
 
-	if ( !_isDeviceInError && _tcpMusicModeServer->isListening() )
+	if (_isDeviceInError || !_tcpMusicModeServer->isListening())
 	{
-		_musicModeServerPort = _tcpMusicModeServer->serverPort();
-		Debug (_log, "The music mode server is running at %s:%d", QSTRING_CSTR(_musicModeServerAddress.toString()), _musicModeServerPort);
-		rc = true;
+		return false;
 	}
-	return rc;
+
+	_musicModeServerPort = _tcpMusicModeServer->serverPort();
+
+	Debug(_log, "The music mode server is running on port %d",
+	      _musicModeServerPort);
+
+	return true;
 }
 
 bool LedDeviceYeelight::stopMusicModeServer()
@@ -1138,19 +1158,19 @@ int LedDeviceYeelight::open()
 int LedDeviceYeelight::close()
 {
 	qCDebug(leddevice_flow) << "enabled [" << _isEnabled << "], _isDeviceReady [" << _isDeviceReady << "]";
+
 	int retval = 0;
 	_isDeviceReady = false;
 
-	// LedDevice specific closing activities
+    // Stop accepting new music mode connections
+    stopMusicModeServer();
 
+	// LedDevice specific closing activities
 	//Close all Yeelight lights
 	for (auto& light : _lights)
 	{
 		light.close();
 	}
-
-	//Close music mode server
-	stopMusicModeServer();
 
 	qCDebug(leddevice_flow) << "retval [" << retval << "], enabled [" << _isEnabled << "], _isDeviceReady [" << _isDeviceReady << "]";
 	return retval;
@@ -1339,7 +1359,7 @@ int LedDeviceYeelight::write(const QVector<ColorRgb> & ledValues)
 			bool skipWrite = false;
 			if ( !light.isInMusicMode() )
 			{
-				if ( light.setMusicMode(true, _musicModeServerAddress, _musicModeServerPort) )
+				if (light.setMusicMode(true, _musicModeServerPort))
 				{
 					// Wait for callback of the device to establish streaming socket
 					if ( _tcpMusicModeServer->waitForNewConnection(CONNECT_STREAM_TIMEOUT.count()) )
