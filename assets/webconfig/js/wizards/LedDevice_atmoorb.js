@@ -63,6 +63,10 @@ const atmoorbWizard = (() => {
       d.hardwareLedCount = finalLights.length;
       d.colorOrder = conf_editor.getEditor("root.generalOptions.colorOrder").getValue();
 
+      d.autoStart = conf_editor.getEditor("root.generalOptions.autoStart").getValue();
+      d.enableAttempts = parseInt(conf_editor.getEditor("root.generalOptions.enableAttempts").getValue());
+      d.enableAttemptsInterval = parseInt(conf_editor.getEditor("root.generalOptions.enableAttemptsInterval").getValue());
+
       d.orbIds = finalLights.toString();
       d.useOrbSmoothing = utils.eV("useOrbSmoothing");
 
