@@ -65,12 +65,12 @@ LedDevice::LedDevice(const QJsonObject& deviceConfig, QObject* parent)
 	, _isOn(false)
 	, _isDeviceInError(false)
 	, _isLastErrorRecoverable(false)
+	, _isRefreshEnabled(false)
 	, _lastWriteTime(QDateTime::currentDateTime())
 	, _enableAttemptsTimer(nullptr)
 	, _enableAttemptTimerInterval(DEFAULT_ENABLE_ATTEMPTS_INTERVAL)
 	, _enableAttempts(0)
 	, _maxEnableAttempts(DEFAULT_MAX_ENABLE_ATTEMPTS)
-	, _isRefreshEnabled(false)
 	, _isAutoStart(true)
 {
 	_activeDeviceType = deviceConfig["type"].toString("UNSPECIFIED").toLower();
@@ -259,7 +259,7 @@ void LedDevice::startRefreshTimer()
 	if (_refreshTimerInterval_ms > 0)
 	{
 		trackDevice(leddevice_flow, "Starting refresh timer") << ", interval:" << _refreshTimerInterval_ms << "ms";
-		if (_isDeviceReady && _isOn)
+		if (_isDeviceReady && (_isOn || _isBlackRewritten))
 		{
 			// setup refreshTimer
 			if (_refreshTimer == nullptr)
@@ -392,8 +392,9 @@ int LedDevice::writeLedUpdate(const QVector<ColorRgb>& ledValues)
 	int const result = write(ledValues);
 	_lastWriteTime = QDateTime::currentDateTime();
 
-	// if device requires refreshing, save Led-Values and restart the timer
-	if (_isRefreshEnabled && _isEnabled)
+	// if device requires refreshing, save Led-Values and restart the timer, but keep black if the device
+	// was switched off during the write
+	if (_isRefreshEnabled && _isEnabled && _isOn)
 	{
 		_lastLedValues = ledValues;
 		this->startRefreshTimer();
@@ -413,7 +414,7 @@ int LedDevice::rewriteLEDs()
 		return 0;
 	}
 
-	if (!(_isEnabled && _isOn && _isDeviceReady && !_isDeviceInError))
+	if (!(_isEnabled && (_isOn || _isBlackRewritten) && _isDeviceReady && !_isDeviceInError))
 	{
 		trackDevice(leddevice_write, "Not ready rewriting LED values on") << QString("Status: isEnabled=%1 isOn=%2 isDeviceReady=%3 isDeviceInError=%4")
 									.arg(_isEnabled)
@@ -613,6 +614,7 @@ bool LedDevice::switchOff()
 
 	// Disable device to ensure no standard LED updates are written/processed
 	_isOn = false;
+	_isBlackRewritten = false;
 
 	if (_isDeviceReady)
 	{
@@ -641,8 +643,6 @@ bool LedDevice::switchOff()
 
 bool LedDevice::powerOff()
 {
-	bool rc{ true };
-
 	trackDevice(leddevice_flow, "Power OFF") << ", current state is :" << (_isOn ? "ON" : "OFF");
 
 	if (!_isStayOnAfterStreaming)
@@ -651,10 +651,10 @@ bool LedDevice::powerOff()
 		// Simulate power-off by writing a final "Black" to have a defined outcome
 		if (writeBlack() < 0)
 		{
-			rc = false;
+			return false;
 		}
 	}
-	return rc;
+	return true;
 }
 
 bool LedDevice::powerOn()

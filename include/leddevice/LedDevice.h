@@ -428,6 +428,11 @@ protected:
 	void stopEnableAttemptsTimer();
 
 	///
+	/// @brief Start a new refresh cycle
+	///
+	void startRefreshTimer();
+
+	///
 	/// @brief Converts an uint8_t array to hex string.
 	///
 	/// @param data uint8_t array
@@ -501,6 +506,13 @@ protected:
 
 	/// Can retries resolve the device's last error? Set by setIsRecoverable() and setInError()
 	bool _isLastErrorRecoverable;
+
+	/// Is last write refreshing enabled?
+	bool _isRefreshEnabled;
+
+	/// Is black rewritten, while the device is enabled, but switched off? Set by powerOff() of a device
+	/// that does not stay black on its own.
+	bool _isBlackRewritten{ false };
 
 	/// Timestamp of last write
 	QDateTime _lastWriteTime;
@@ -580,9 +592,6 @@ private:
 	///
 	int writeLedUpdate(const QVector<ColorRgb>& ledValues);
 
-	/// @brief Start a new refresh cycle
-	void startRefreshTimer();
-
 	/// @brief Stop refresh cycle
 	void stopRefreshTimer();
 
@@ -609,9 +618,6 @@ private:
 	std::chrono::seconds _enableAttemptTimerInterval;
 	int _enableAttempts;
 	int _maxEnableAttempts;
-
-	/// Is last write refreshing enabled?
-	bool _isRefreshEnabled;
 
 	/// Is device to be enabled during start
 	bool _isAutoStart;

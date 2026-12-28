@@ -61,6 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - LedDevice - A recoverable error while switching on an enabled device (e.g. a network timeout when a source becomes available again) is retried, instead of leaving the device disabled until it is re-enabled by hand
   - LedDevice - Yeelight: Music Mode selects wrong callback IPv4 with VPN / virtual network adapters (#2129)
   - LinearColorSmoothing - Changing the LED count (LED device or layout) while colours fade no longer reads or writes past the end of the smoothing buffers, which crashed Hyperion
+  - LedDevice - A device enabled while there is no source, e.g. by saving its settings, is switched off again, instead of staying on with black LEDs - _Thanks to @dnehring7_
+  - LedDevice - Serial devices with a rewrite time keep black rewritten while there is no source. Before, rewriting stopped when a source was cleared, and e.g. WLED on a serial port went back to its default colour
   - FlatBuffer: Unauthenticated NV12 image with undersized planes reads past a heap buffer- _Thanks to @JGHyun for reporting_-
   - FlatBuffer/Protobuf/API - Image size check overflows - _Thanks to @JGHyun for reporting_
   - FlatBuffer - A message length close to 4 GB overflowed the size check and crashed Hyperion - _Thanks to @Mitchx-Dev for reporting and fixing_-
