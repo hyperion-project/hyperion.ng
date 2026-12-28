@@ -65,12 +65,12 @@ LedDevice::LedDevice(const QJsonObject& deviceConfig, QObject* parent)
 	, _isOn(false)
 	, _isDeviceInError(false)
 	, _isLastErrorRecoverable(false)
+	, _isRefreshEnabled(false)
 	, _lastWriteTime(QDateTime::currentDateTime())
 	, _enableAttemptsTimer(nullptr)
 	, _enableAttemptTimerInterval(DEFAULT_ENABLE_ATTEMPTS_INTERVAL)
 	, _enableAttempts(0)
 	, _maxEnableAttempts(DEFAULT_MAX_ENABLE_ATTEMPTS)
-	, _isRefreshEnabled(false)
 	, _isAutoStart(true)
 {
 	_activeDeviceType = deviceConfig["type"].toString("UNSPECIFIED").toLower();
