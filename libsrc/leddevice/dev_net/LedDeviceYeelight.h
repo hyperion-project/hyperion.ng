@@ -249,7 +249,7 @@ public:
 	/// @param[in] hostAddress of the music-mode server
 	/// @param[in] port of the music-mode server
 	///
-	bool setMusicMode( bool on, const QHostAddress &hostAddress = {} , int port = -1 );
+	bool setMusicMode(bool on, int port = 0);
 
 	///
 	/// @brief Set the wait-time between two Yeelight light commands
@@ -600,7 +600,6 @@ private:
 	int _waitTimeQuota;
 
 	///Music mode Server details
-	QHostAddress _musicModeServerAddress;
 	int _musicModeServerPort;
 	QScopedPointer<QTcpServer> _tcpMusicModeServer;
 
