@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - FlatBuffer/Protobuf/API - Image size check overflows - _Thanks to @JGHyun for reporting_
   - FlatBuffer - A message length close to 4 GB overflowed the size check and crashed Hyperion - _Thanks to @Mitchx-Dev for reporting and fixing_-
   - WebUI - An open Remote Control page no longer switches the LED device (or another component) on and off endlessly after its configuration was saved in another browser tab or by another client - _Thanks to @dnehring7_
+  - SSDPHandler - One SSDP packet with MX 0 ends hyperiond - _Thanks to @Ionavel for reporting and fixing_
 
 ---
 ### Technical

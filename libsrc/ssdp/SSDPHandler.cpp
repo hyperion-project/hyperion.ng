@@ -201,9 +201,10 @@ void SSDPHandler::handleMSearchRequest(const QString& target, const QString& mx,
 
 	bool ok = false;
 	int maxDelay = mx.toInt(&ok);
-	if (ok)
+	if (ok && maxDelay > 0)
 	{
-		/* Pick a random delay between 0 and MX seconds */
+		// Pick a random delay between 0 and MX seconds. As per UPnP specification, values above 5 are treated as 5
+		maxDelay = qMin(maxDelay, 5);
 #if (QT_VERSION >= QT_VERSION_CHECK(5, 10, 0))
 		int randomDelay = QRandomGenerator::global()->generate() % (maxDelay * 1000);
 #else
