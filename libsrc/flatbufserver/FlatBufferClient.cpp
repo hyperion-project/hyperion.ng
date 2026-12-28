@@ -64,6 +64,15 @@ void FlatBufferClient::readyRead()
 		auto* raw = reinterpret_cast<const uint8_t*>(_receiveBuffer.constData());
 		uint32_t const messageSize = (raw[0] << 24) | (raw[1] << 16) | (raw[2] << 8) | raw[3];
 
+		// A FlatBuffer cannot be larger than FLATBUFFERS_MAX_BUFFER_SIZE, and for larger sizes messageSize + 4 wraps around
+		if (messageSize > FLATBUFFERS_MAX_BUFFER_SIZE)
+		{
+			Error(_log, "Invalid FlatBuffer message size received");
+			sendErrorReply("Invalid FlatBuffer message size received");
+			_receiveBuffer.clear();
+			return;
+		}
+
 		// check if we can read a complete message
 		if((uint32_t) _receiveBuffer.size() < messageSize + 4) { return; }
 

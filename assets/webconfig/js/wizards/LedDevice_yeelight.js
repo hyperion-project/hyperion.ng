@@ -53,8 +53,12 @@ const yeelightWizard = (() => {
       d.type = 'yeelight';
       d.hardwareLedCount = finalLights.length;
       d.colorOrder = conf_editor.getEditor("root.generalOptions.colorOrder").getValue();
+      
+      d.autoStart = conf_editor.getEditor("root.generalOptions.autoStart").getValue();
+      d.enableAttempts = parseInt(conf_editor.getEditor("root.generalOptions.enableAttempts").getValue());
+      d.enableAttemptsInterval = parseInt(conf_editor.getEditor("root.generalOptions.enableAttemptsInterval").getValue());
+      
       d.colorModel = parseInt(conf_editor.getEditor("root.specificOptions.colorModel").getValue());
-
       d.transEffect = parseInt(conf_editor.getEditor("root.specificOptions.transEffect").getValue());
       d.transTime = parseInt(conf_editor.getEditor("root.specificOptions.transTime").getValue());
       d.extraTimeDarkness = parseInt(conf_editor.getEditor("root.specificOptions.extraTimeDarkness").getValue());

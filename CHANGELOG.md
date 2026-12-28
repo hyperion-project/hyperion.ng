@@ -59,9 +59,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Hyperion - A FlatBuffer client that disconnects while Hyperion stops no longer crashes the daemon (SIGSEGV in EffectEngine::channelCleared) - _Thanks to @dnehring7_
   - LedDevice - Disabling the device cancels a pending enable retry, so the retry cannot reopen a device that was switched off - _Thanks to @dnehring7_
   - LedDevice - A recoverable error while switching on an enabled device (e.g. a network timeout when a source becomes available again) is retried, instead of leaving the device disabled until it is re-enabled by hand
+  - LedDevice - Yeelight: Music Mode selects wrong callback IPv4 with VPN / virtual network adapters (#2129)
   - LinearColorSmoothing - Changing the LED count (LED device or layout) while colours fade no longer reads or writes past the end of the smoothing buffers, which crashed Hyperion
   - FlatBuffer: Unauthenticated NV12 image with undersized planes reads past a heap buffer- _Thanks to @JGHyun for reporting_-
   - FlatBuffer/Protobuf/API - Image size check overflows - _Thanks to @JGHyun for reporting_
+  - FlatBuffer - A message length close to 4 GB overflowed the size check and crashed Hyperion - _Thanks to @Mitchx-Dev for reporting and fixing_-
+  - WebUI - An open Remote Control page no longer switches the LED device (or another component) on and off endlessly after its configuration was saved in another browser tab or by another client - _Thanks to @dnehring7_
+  - SSDPHandler - One SSDP packet with MX 0 ends hyperiond - _Thanks to @Ionavel for reporting and fixing_
 
 ---
 ### Technical
@@ -81,6 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS bundle - Code signing identity is configurable via `MACOS_CODESIGN_IDENTITY` ('-' = ad-hoc). A stable identity keeps the macOS privacy permissions (e.g. Screen Recording) across rebuilds.
 - Housekeeping - GitHub builds
 - Script to validate translations files for common malformed placeholder/template tokens that may break the i18n parser
+- Script `bin/scripts/usbrgb_info.py` shows what the ASRock, ASUS, Gigabyte and MSI lighting controllers report, to develop the `usbrgb` device and to support new boards
 - Update CodeQL runs to exclude external code, plus addressed CodeQL findings
 - Debug support - Annotate or crop the image with borders depending on the detected black borders
 - Instructions How-To build under LibreElec
