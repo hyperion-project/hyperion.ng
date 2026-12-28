@@ -417,17 +417,20 @@ int LedDevice::writeLedUpdate(const QVector<ColorRgb>& ledValues)
 		return -1;
 	}
 
-	qint64 elapsedTimeMs = 0;
+	if (leddevice_write().isDebugEnabled())
 	{
-		QMutexLocker locker(&_lastLedMutex);
-		elapsedTimeMs = _lastWriteTime.msecsTo(QDateTime::currentDateTime());
-	}
+		qint64 elapsedTimeMs = 0;
+		{
+			QMutexLocker locker(&_lastLedMutex);
+			elapsedTimeMs = _lastWriteTime.msecsTo(QDateTime::currentDateTime());
+		}
 
-	trackDevice(leddevice_write, "Writing LED values to")
-		<< QString("Time since last write: %1 ms, Latch time: %2 ms, number of LEDs: %3")
-			   .arg(elapsedTimeMs)
-			   .arg(_latchTime_ms)
-			   .arg(ledValues.size());
+		trackDevice(leddevice_write, "Writing LED values to")
+		    << QString("Time since last write: %1 ms, Latch time: %2 ms, number of LEDs: %3")
+		           .arg(elapsedTimeMs)
+		           .arg(_latchTime_ms)
+		           .arg(ledValues.size());
+	}
 
 	const int result = write(ledValues);
 
