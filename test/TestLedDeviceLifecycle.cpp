@@ -1,5 +1,5 @@
-#include <leddevice/LedDevice.h>
 #include <leddevice/LedDeviceWrapper.h>
+#include "../libsrc/leddevice/dev_other/LedDeviceFile.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -13,17 +13,19 @@
 #include <utils/MemoryTracker.h>
 
 // A device that is switched off while it writes, as a write that waits for the device can run an event loop
-class SwitchedOffDevice : public LedDevice
+class SwitchedOffDevice : public LedDeviceFile
 {
 public:
-	explicit SwitchedOffDevice(const QJsonObject& config) : LedDevice(config) {}
+	explicit SwitchedOffDevice(const QJsonObject& config) : LedDeviceFile(config) {}
 
 	QVector<ColorRgb> writtenValues;
+	int writes{ 0 };
 
 protected:
 	int write(const QVector<ColorRgb>& ledValues) override
 	{
 		writtenValues = ledValues;
+		++writes;
 		if (ledValues.first() != ColorRgb::BLACK)
 		{
 			switchOff();
@@ -141,11 +143,13 @@ int main(int argc, char** argv)
 		return 1;
 	}
 
-	SwitchedOffDevice switchedOffDevice(rewriteConfig);
+	QJsonObject switchedOffConfig = rewriteConfig;
+	switchedOffConfig[QStringLiteral("output")] = directory.filePath(QStringLiteral("switched-off.txt"));
+	SwitchedOffDevice switchedOffDevice(switchedOffConfig);
 	switchedOffDevice.start();
 	switchedOffDevice.updateLeds({ColorRgb::RED});
 	wait(200);
-	if (switchedOffDevice.writtenValues != QVector<ColorRgb>{ColorRgb::BLACK})
+	if (switchedOffDevice.writtenValues != QVector<ColorRgb>{ColorRgb::BLACK} || switchedOffDevice.writes < 4)
 	{
 		std::cerr << "LED device switched off during a write is not kept black\n";
 		wrapper.stopDevice();

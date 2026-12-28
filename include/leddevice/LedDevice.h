@@ -510,8 +510,9 @@ protected:
 	/// Is last write refreshing enabled?
 	bool _isRefreshEnabled;
 
-	/// Is black rewritten, while the device is enabled, but switched off?
-	bool _isBlackRewritten{ false };	
+	/// Is black rewritten, while the device is enabled, but switched off? Set by powerOff() of a device
+	/// that does not stay black on its own.
+	bool _isBlackRewritten{ false };
 
 	/// Timestamp of last write
 	QDateTime _lastWriteTime;
