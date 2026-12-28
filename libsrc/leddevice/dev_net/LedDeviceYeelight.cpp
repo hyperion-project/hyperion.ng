@@ -118,9 +118,14 @@ void YeelightLight::setHostname( const QString &hostName, quint16 port = API_DEF
 	_port =port;
 }
 
-void YeelightLight::setStreamSocket( QTcpSocket* socket )
+void YeelightLight::setStreamSocket(QTcpSocket* socket)
 {
-	_tcpStreamSocket.reset(socket);
+    if (socket != nullptr)
+    {
+        socket->setParent(nullptr);
+    }
+
+    _tcpStreamSocket.reset(socket);
 }
 
 bool YeelightLight::open()
@@ -1153,19 +1158,19 @@ int LedDeviceYeelight::open()
 int LedDeviceYeelight::close()
 {
 	qCDebug(leddevice_flow) << "enabled [" << _isEnabled << "], _isDeviceReady [" << _isDeviceReady << "]";
+
 	int retval = 0;
 	_isDeviceReady = false;
 
-	// LedDevice specific closing activities
+    // Stop accepting new music mode connections
+    stopMusicModeServer();
 
+	// LedDevice specific closing activities
 	//Close all Yeelight lights
 	for (auto& light : _lights)
 	{
 		light.close();
 	}
-
-	//Close music mode server
-	stopMusicModeServer();
 
 	qCDebug(leddevice_flow) << "retval [" << retval << "], enabled [" << _isEnabled << "], _isDeviceReady [" << _isDeviceReady << "]";
 	return retval;
