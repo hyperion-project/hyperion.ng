@@ -628,15 +628,6 @@ bool LedDevice::switchOff()
 			if (powerOff())
 			{
 				Info(_log, "Device %s is OFF", QSTRING_CSTR(_activeDeviceType));
-
-				// A device with a rewrite time does not stay black on its own. Continue rewriting while the
-				// device is only switched off, e.g. as there is no source, but not if it is being disabled.
-				if (_isEnabled && !_isOn && _isRefreshEnabled && !_isStayOnAfterStreaming)
-				{
-					_lastLedValues = QVector<ColorRgb>(_ledCount, ColorRgb::BLACK);
-					_isBlackRewritten = true;
-					this->startRefreshTimer();
-				}
 			}
 			else
 			{
@@ -652,8 +643,6 @@ bool LedDevice::switchOff()
 
 bool LedDevice::powerOff()
 {
-	bool rc{ true };
-
 	trackDevice(leddevice_flow, "Power OFF") << ", current state is :" << (_isOn ? "ON" : "OFF");
 
 	if (!_isStayOnAfterStreaming)
@@ -662,10 +651,10 @@ bool LedDevice::powerOff()
 		// Simulate power-off by writing a final "Black" to have a defined outcome
 		if (writeBlack() < 0)
 		{
-			rc = false;
+			return false;
 		}
 	}
-	return rc;
+	return true;
 }
 
 bool LedDevice::powerOn()

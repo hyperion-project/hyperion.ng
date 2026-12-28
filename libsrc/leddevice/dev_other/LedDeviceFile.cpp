@@ -90,12 +90,18 @@ int LedDeviceFile::close()
 bool LedDeviceFile::powerOff()
 {
 	// Simulate power-off by writing a final "Black" to have a defined outcome
-	bool rc = false;
-	if ( writeBlack( 5 ) >= 0 )
+	if (writeBlack() >= 0)
 	{
-		rc = true;
+		if (_isEnabled && !_isOn && _isRefreshEnabled)
+		{
+			trackDevice(leddevice_flow, "Start rewriting black to simulate power-off") << _activeDeviceType;
+			_isBlackRewritten = true;
+			this->startRefreshTimer();
+		}
+		return true;
 	}
-	return rc;
+
+	return false;
 }
 
 int LedDeviceFile::write(const QVector<ColorRgb> & ledValues)
