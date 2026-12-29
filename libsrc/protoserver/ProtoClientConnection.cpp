@@ -1,3 +1,6 @@
+// stl
+#include <limits>
+
 // qt
 #include <QTcpSocket>
 #include <QHostAddress>
@@ -49,6 +52,15 @@ void ProtoClientConnection::readyRead()
 			((_receiveBuffer[1]<<16) & 0x00FF0000) |
 			((_receiveBuffer[2]<< 8) & 0x0000FF00) |
 			((_receiveBuffer[3]    ) & 0x000000FF);
+
+	// A Protobuf message cannot be larger than INT_MAX, and for larger sizes messageSize + 4 wraps around
+	if (messageSize > static_cast<uint32_t>(std::numeric_limits<int>::max()))
+	{
+		Error(_log, "Invalid Protobuf message size received");
+		sendErrorReply("Invalid Protobuf message size received");
+		_receiveBuffer.clear();
+		return;
+	}
 
 	// check if we can read a complete message
 	if ((uint32_t) _receiveBuffer.size() < messageSize + 4)
