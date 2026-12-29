@@ -432,6 +432,9 @@ protected:
 	///
 	void startRefreshTimer();
 
+	/// @brief Stop refresh cycle
+	void stopRefreshTimer();	
+
 	///
 	/// @brief Converts an uint8_t array to hex string.
 	///
@@ -592,8 +595,11 @@ private:
 	///
 	int writeLedUpdate(const QVector<ColorRgb>& ledValues);
 
-	/// @brief Stop refresh cycle
-	void stopRefreshTimer();
+	/// @brief Get the time to wait until the device can be written to again.
+	///
+	/// @return Remaining latch time in milliseconds, 0 if the device can be written to
+	///
+	int getRemainingLatchTime();
 
 	/// @brief Wait until a pending switchOff() operation finishes.
 	void waitForPendingSwitchOff() const;
@@ -630,12 +636,14 @@ private:
 	QVector<ColorRgb> _lastLedValues;
 
 	std::atomic<bool> _isLedUpdatePending{ false };
+	std::atomic<bool> _hasPendingFrame{ false };
 	std::atomic<bool> _isSwitchOffInProgress{ false };
 	std::atomic<bool> _isStopDeferred{ false };
 	QMetaObject::Connection _stopDeferredConnection;
 
 	// The mutex now ONLY protects the data buffer.
 	QMutex _ledBufferMutex;
+	QMutex _lastLedMutex;
 	QVector<ColorRgb> _ledUpdateBuffer;
 };
 

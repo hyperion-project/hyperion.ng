@@ -9,6 +9,8 @@
 #include <QJsonObject>
 #include <QTimer>
 
+#include <functional>
+
 // A LED device whose switch-on can be made to fail, as LedDeviceWled::storeState() does when
 // the device does not answer the state request in time.
 class FakeLedDevice : public LedDevice
@@ -21,6 +23,22 @@ public:
 	int switchOnTries{0};
 	// Network devices (dev_net) mark themselves recoverable each time they are opened.
 	bool recoverableOnOpen{false};
+	// LedDevicePhilipsHue starts rewriting when its stream is open, before any LED values are written.
+	int rewriteTimeOnSwitchOn{0};
+	int writes{0};
+	QVector<ColorRgb> writtenValues;
+	// Called by write() with the number of writes so far
+	std::function<void(int)> onWrite;
+
+	bool switchOn() override
+	{
+		const bool isOn = LedDevice::switchOn();
+		if (isOn && rewriteTimeOnSwitchOn > 0)
+		{
+			setRewriteTime(rewriteTimeOnSwitchOn);
+		}
+		return isOn;
+	}
 
 protected:
 	int open() override
@@ -32,7 +50,16 @@ protected:
 		return LedDevice::open();
 	}
 
-	int write(const QVector<ColorRgb>& /*ledValues*/) override { return 0; }
+	int write(const QVector<ColorRgb>& ledValues) override
+	{
+		++writes;
+		writtenValues = ledValues;
+		if (onWrite)
+		{
+			onWrite(writes);
+		}
+		return 0;
+	}
 
 	bool storeState() override
 	{
@@ -178,6 +205,99 @@ int main(int argc, char** argv)
 		waitMs(1500);
 		assert(!device.componentState());
 		assert(device.switchOnTries == 1);
+	}
+
+	// LED values that arrive after the first rewrite interval are written (before the fix all
+	// updates were dropped from then on).
+	{
+		FakeLedDevice device(config());
+		device.rewriteTimeOnSwitchOn = 50;
+		device.start();
+		assert(device.componentState());
+		waitMs(200);
+		assert(device.writes == 0);
+		device.updateLeds({ColorRgb::RED});
+		waitMs(20);
+		assert(device.writes >= 1);
+	}
+
+	const QVector<ColorRgb> red{ColorRgb::RED};
+	const QVector<ColorRgb> blue{ColorRgb::BLUE};
+
+	// The last update is written, if it arrives while the device is still writing the one before
+	// (the write of a network device runs an event loop).
+	{
+		FakeLedDevice device(config());
+		device.start();
+		device.onWrite = [&](int writes) {
+			if (writes == 1)
+			{
+				device.updateLeds(blue);
+				waitMs(20);
+			}
+		};
+		device.updateLeds(red);
+		waitMs(100);
+		assert(device.writes == 2);
+		assert(device.writtenValues == blue);
+	}
+
+	// The last update is written after the latch time, if it arrives before the latch time is over.
+	{
+		QJsonObject latchConfig = config();
+		latchConfig["latchTime"] = 50;
+		FakeLedDevice device(latchConfig);
+		device.start();
+		waitMs(60);
+		device.updateLeds(red);
+		waitMs(10);
+		assert(device.writes == 1);
+		device.updateLeds(blue);
+		waitMs(10);
+		assert(device.writes == 1);
+		waitMs(100);
+		assert(device.writes == 2);
+		assert(device.writtenValues == blue);
+	}
+
+	// The same for an update shortly after a rewrite, and rewriting goes on.
+	{
+		QJsonObject rewriteConfig = config();
+		rewriteConfig["latchTime"] = 20;
+		rewriteConfig["rewriteTime"] = 60;
+		FakeLedDevice device(rewriteConfig);
+		device.start();
+		device.onWrite = [&](int writes) {
+			if (writes == 2)
+			{
+				QTimer::singleShot(5, &device, [&]() { device.updateLeds(blue); });
+			}
+		};
+		device.updateLeds(red);
+		waitMs(500);
+		assert(device.writes >= 5);
+		assert(device.writtenValues == blue);
+	}
+
+	// Values for a device that is switched on again while it is still being switched off are not
+	// overwritten with black.
+	{
+		QJsonObject latchConfig = config();
+		latchConfig["latchTime"] = 50;
+		FakeLedDevice device(latchConfig);
+		device.start();
+		waitMs(60);
+		device.updateLeds(red);
+		waitMs(60);
+		QTimer::singleShot(10, &device, [&]() {
+			device.switchOn();
+			device.updateLeds(blue);
+		});
+		device.switchOff();
+		waitMs(100);
+		assert(device.writtenValues == blue);
+		device.switchOff();
+		assert(device.writtenValues == QVector<ColorRgb>{ColorRgb::BLACK});
 	}
 
 	return 0;
