@@ -157,7 +157,8 @@ def read_asrock(controller):
         state = request(f"state of zone {zone} (11 {zone:02x})", 0x11, 0, zone)
         print(f"  zone {zone}, {name}: size {sizes[zone]}, "
               f"RGSWAP {'on' if rg_swap >> zone & 1 else 'off'}, mode {state[0]:02x}, "
-              f"color {state[1:4].hex()}, speed {state[4]:02x}")
+              f"color {state[1:4].hex()}, speed {state[4]:02x}, brightness {state[5]:02x}, "
+              f"{'' if state[6] else 'not '}synchronized")
 
 
 # --- ASUS Aura USB ------------------------------------------------------------------------------

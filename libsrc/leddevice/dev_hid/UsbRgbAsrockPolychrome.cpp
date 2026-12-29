@@ -25,10 +25,11 @@ constexpr uint8_t ZoneSizesConfig = 0x02;
 constexpr uint8_t RgSwapConfig = 0x03;
 constexpr uint8_t ZoneUnavailable = 0x1E;
 constexpr int ZoneCount = 8;
-constexpr int ZoneStateSize = 5;
+constexpr int ZoneStateSize = 7;
 
 constexpr uint8_t DirectMode = 0x0F;
 constexpr uint8_t DefaultSpeed = 0xE0;
+constexpr uint8_t FullBrightness = 0xFF;
 
 constexpr int MaxLeds = 100;
 
@@ -62,6 +63,37 @@ bool UsbRgbAsrockPolychrome::writeConfig(uint8_t config, const Report& values, c
 	std::copy(values.begin(), values.end(), packet.begin() + ValueOffset);
 	Report reply(ReplySize, 0);
 	return exchange(packet, reply, what);
+}
+
+bool UsbRgbAsrockPolychrome::readZone(Report& state)
+{
+	Report reply;
+	if (!request({ReadZone, 0, zone()}, reply, "the Polychrome zone state request"))
+	{
+		return false;
+	}
+	// Modes from 0x0F on, such as the chunk commands, all mean direct mode, as in OpenRGB.
+	state = reply.mid(ValueOffset, ZoneStateSize);
+	state[0] = qMin(state.at(0), DirectMode);
+	return true;
+}
+
+bool UsbRgbAsrockPolychrome::writeZone(const Report& state, const char* what)
+{
+	Report packet = report(RequestSize, {0, SetZone, 0, zone()});
+	std::copy(state.begin(), state.end(), packet.begin() + ValueOffset);
+
+	// A request that ends the synchronization of all zones does only that and has to be repeated.
+	Report current;
+	for (int attempt = 0; attempt < 2 && current != state; ++attempt)
+	{
+		Report reply(ReplySize, 0);
+		if (!exchange(packet, reply, what) || !readZone(current))
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 bool UsbRgbAsrockPolychrome::isPresent(int zone) const
@@ -107,23 +139,19 @@ bool UsbRgbAsrockPolychrome::readInfo()
 
 bool UsbRgbAsrockPolychrome::enterDirectMode()
 {
-	Report reply;
-	if (!request({ReadZone, 0, zone()}, reply, "the Polychrome zone state request"))
+	if (!readZone(_savedZone))
 	{
 		return false;
 	}
-	// Modes from 0x0F on, such as the chunk commands, all mean direct mode, as in OpenRGB.
-	_savedZone = reply.mid(ValueOffset, ZoneStateSize);
-	_savedZone[0] = qMin(_savedZone.at(0), DirectMode);
 
 	// A size of 30 reads back as an unavailable zone, so such a strip gets one dark LED more.
 	Report sizes = _zoneSizes;
 	sizes[zone()] = static_cast<uint8_t>(ledCount() == ZoneUnavailable ? ledCount() + 1 : ledCount());
-	// OpenRGB notes that RGSWAP makes direct mode flicker. The color order takes its place.
+	// OpenRGB notes that RGSWAP makes direct mode flicker. Without it, a header puts out the bytes as they come.
 	const auto rgSwap = static_cast<uint8_t>(_rgSwap & ~(1 << zone()));
 	return writeConfig(ZoneSizesConfig, sizes, "the Polychrome zone sizes") &&
 		writeConfig(RgSwapConfig, {rgSwap}, "the Polychrome RGSWAP setting") &&
-		request({SetZone, 0, zone(), DirectMode, 0, 0, 0, DefaultSpeed, 0xFF}, reply, "the Polychrome direct mode");
+		writeZone({DirectMode, 0, 0, 0, DefaultSpeed, FullBrightness, 0}, "the Polychrome direct mode");
 }
 
 bool UsbRgbAsrockPolychrome::sendColors(const QVector<ColorRgb>& colors)
@@ -142,7 +170,7 @@ bool UsbRgbAsrockPolychrome::sendColors(const QVector<ColorRgb>& colors)
 		}
 	}
 	Report stream(qMax(maxLeds, offset + count) * 3, 0);
-	putColors(stream, offset * 3, colors, 0, count, (_rgSwap >> zone() & 1) != 0 ? Rgb : Grb);
+	putColors(stream, offset * 3, colors, 0, count, Grb);
 
 	// The first chunk holds 18 LEDs, the others 19. The controller acknowledges each.
 	Report reply;
@@ -167,9 +195,7 @@ bool UsbRgbAsrockPolychrome::sendColors(const QVector<ColorRgb>& colors)
 
 bool UsbRgbAsrockPolychrome::restore()
 {
-	Report reply;
 	return writeConfig(ZoneSizesConfig, _zoneSizes, "the Polychrome zone sizes") &&
 		writeConfig(RgSwapConfig, {_rgSwap}, "the Polychrome RGSWAP setting") &&
-		request({SetZone, 0, zone(), _savedZone.at(0), _savedZone.at(1), _savedZone.at(2), _savedZone.at(3), _savedZone.at(4), 0xFF},
-			reply, "the Polychrome zone state");
+		writeZone(_savedZone, "the Polychrome zone state");
 }

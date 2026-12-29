@@ -534,88 +534,123 @@ void checkGigabyte()
 	assert(sent[1].data == bytes(64, {0xCC, 0x28, 0xFF, 0x07}));
 }
 
+/// Replies of a Polychrome USB controller, at first those of a real board.
+struct AsrockBoard
+{
+	Report zoneSizes{1, 1, 80, 80, 5, 7, 13, 80};
+	uint8_t rgSwap = 0xDD;
+	uint8_t presentZones = 0x8D; // RGB1, ARGB1, ARGB2, ARGB3/audio
+	Report zone{0x0E, 0x00, 0x00, 0xFF, 0x80, 0xFF, 0x00}; // Rainbow, the last byte synchronizes all zones
+
+	Report reply(const Report& output)
+	{
+		Report reply(64, 0);
+		reply[3] = output[3];
+		Report values;
+		if (output[1] == 0x14)
+		{
+			values = output[3] == 0x02 ? zoneSizes : Report{output[3] == 0x03 ? rgSwap : presentZones};
+		}
+		else if (output[1] == 0x15 && output[3] == 0x03)
+		{
+			rgSwap = output[4];
+		}
+		else if (output[1] == 0x11)
+		{
+			values = zone;
+		}
+		else if (output[1] == 0x10 && output[3] != 0xFF)
+		{
+			// The request that ends the synchronization changes nothing else.
+			const bool endsSync = zone[6] == 1 && output[10] == 0;
+			zone = endsSync ? zone : output.mid(4, 7);
+			zone[6] = output[10];
+		}
+		std::copy(values.begin(), values.end(), reply.begin() + 4);
+		return reply;
+	}
+};
+
 void checkAsrock()
 {
 	assert(UsbRgbController::isSupported(deviceId(0x26CE, 0x01A2)));
 	assert(!UsbRgbController::isSupported(deviceId(0x26CE, 0x01A3)));
 
-	// RGB1, RGB2, ARGB1, ARGB2 (unavailable), PCH, IO cover, PCB, ARGB3/audio
-	const Report zoneSizes{1, 1, 32, 0x1E, 1, 1, 1, 50};
+	AsrockBoard board;
 	FakeHid hid;
-	hid.inputReply = [&zoneSizes](const Report& output) {
-		Report reply(64, 0);
-		if (output[1] == 0x14 && output[3] == 0x02)
-		{
-			std::copy(zoneSizes.begin(), zoneSizes.end(), reply.begin() + 4);
-		}
-		else if (output[1] == 0x14 && output[3] == 0x03)
-		{
-			reply[4] = 0x04; // RGSWAP on ARGB1
-		}
-		else if (output[1] == 0x14 && output[3] == 0x01)
-		{
-			reply[4] = 0xBF; // All zones but the PCB
-		}
-		else if (output[1] == 0x11)
-		{
-			reply[3] = output[3];
-			reply[4] = 0x04; // Spectrum cycle
-			reply[5] = 0x10;
-			reply[6] = 0x20;
-			reply[7] = 0x30;
-			reply[8] = 0xE0;
-		}
-		return reply;
-	};
+	hid.inputReply = [&board](const Report& output) { return board.reply(output); };
 
 	DeviceId id = deviceId(0x26CE, 0x01A2);
-	id.product = QStringLiteral("ASRock LED Controller");
-	const QScopedPointer<UsbRgbController> controller(UsbRgbController::create(id, hid));
+	id.product = QStringLiteral("LED Controller");
+	QScopedPointer<UsbRgbController> controller(UsbRgbController::create(id, hid));
 	assert(controller->vendor() == "ASRock");
-	assert(controller->probe() && controller->board() == "ASRock LED Controller");
-	assert(controller->headers().size() == 2);
-	assert(controller->headers()[0].number == 1 && controller->headers()[1].number == 3);
-	assert(controller->headers()[1].name == "Addressable header 3 / Audio" && controller->headers()[1].maxLeds == 100);
-	assert(!controller->start(2, 10));
+	assert(controller->probe() && controller->board() == "LED Controller");
+	assert(controller->headers().size() == 3);
+	assert(controller->headers()[0].number == 1 && controller->headers()[1].number == 2 && controller->headers()[2].number == 3);
+	assert(controller->headers()[2].name == "Addressable header 3 / Audio" && controller->headers()[2].maxLeds == 100);
 	auto sent = hid.take();
 	assert(sent.size() == 3 && sent[0].type == 'O' && sent[0].data == bytes(65, {0x00, 0x14, 0x00, 0x02}));
 
+	const Report readZone = bytes(65, {0x00, 0x11, 0x00, 0x02});
+	const Report directMode = bytes(65, {0x00, 0x10, 0x00, 0x02, 0x0F, 0, 0, 0, 0xE0, 0xFF, 0});
 	assert(controller->start(1, 40));
 	sent = hid.take();
-	assert(sent.size() == 4);
-	assert(sent[0].data == bytes(65, {0x00, 0x11, 0x00, 0x02}));
-	assert(sent[1].data == bytes(65, {0x00, 0x15, 0x00, 0x02, 1, 1, 40, 0x1E, 1, 1, 1, 50}));
-	assert(sent[2].data == bytes(65, {0x00, 0x15, 0x00, 0x03, 0x00}));
-	assert(sent[3].data == bytes(65, {0x00, 0x10, 0x00, 0x02, 0x0F, 0, 0, 0, 0xE0, 0xFF}));
+	assert(sent.size() == 5);
+	assert(sent[0].data == readZone);
+	assert(sent[1].data == bytes(65, {0x00, 0x15, 0x00, 0x02, 1, 1, 40, 80, 5, 7, 13, 80}));
+	assert(sent[2].data == bytes(65, {0x00, 0x15, 0x00, 0x03, 0xD9}));
+	assert(sent[3].data == directMode && sent[4].data == readZone);
 
-	// All zones in one stream: RGB1 and RGB2 come first, padded to 8 + 6 zones (212 LEDs).
+	// All present zones in one stream: RGB1 comes first, padded to 8 + 1 + 3 * 100 LEDs. The strip
+	// gets the bytes as sent, GRB, although RGSWAP was on.
 	assert(controller->write(colorRamp(40)));
 	sent = hid.take();
-	assert(sent.size() == 1 + (212 * 3 - 54 + 56) / 57);
+	assert(sent.size() == 1 + (309 * 3 - 54 + 56) / 57);
 	const Report& first = sent[0].data;
 	assert(first.size() == 65 && first[4] == 0xE3 && first[7] == 0xFF && first[64] == 0x65);
-	assert(first[9] == 0 && first[14] == 0 && first[15] == 0 && first[16] == 100 && first[17] == 200); // RGSWAP: RGB order
+	assert(first[9] == 0 && first[11] == 0 && first[12] == 100 && first[13] == 0 && first[14] == 200);
 	const Report& second = sent[1].data;
-	assert(second[4] == 0xE4 && second[64] == 0x65 && second[5] == 16 && second[6] == 116 && second[7] == 216);
+	assert(second[4] == 0xE4 && second[64] == 0x65 && second[5] == 117 && second[6] == 17 && second[7] == 217);
 
 	assert(controller->stop());
 	sent = hid.take();
-	assert(sent.size() == 3);
-	assert(sent[0].data == bytes(65, {0x00, 0x15, 0x00, 0x02, 1, 1, 32, 0x1E, 1, 1, 1, 50}));
-	assert(sent[1].data == bytes(65, {0x00, 0x15, 0x00, 0x03, 0x04}));
-	assert(sent[2].data == bytes(65, {0x00, 0x10, 0x00, 0x02, 0x04, 0x10, 0x20, 0x30, 0xE0, 0xFF}));
+	assert(sent.size() == 4);
+	assert(sent[0].data == bytes(65, {0x00, 0x15, 0x00, 0x02, 1, 1, 80, 80, 5, 7, 13, 80}));
+	assert(sent[1].data == bytes(65, {0x00, 0x15, 0x00, 0x03, 0xDD}));
+	assert(sent[2].data == bytes(65, {0x00, 0x10, 0x00, 0x02, 0x0E, 0x00, 0x00, 0xFF, 0x80, 0xFF, 0}));
+	assert(sent[3].data == readZone);
 
-	// The audio header follows all other zones. Without RGSWAP the order is GRB.
-	assert(controller->start(3, 5) && controller->write(colorRamp(5)));
+	// While all zones are synchronized, the first request only ends that.
+	board.zone = {0x04, 0x10, 0x20, 0x30, 0xE0, 0x90, 0x01};
+	assert(controller->start(1, 40));
+	sent = hid.take();
+	assert(sent.size() == 7 && sent[3].data == directMode && sent[5].data == directMode && board.zone[0] == 0x0F);
+	assert(controller->stop());
+	assert(hid.take().size() == 4 && board.zone == Report({0x04, 0x10, 0x20, 0x30, 0xE0, 0x90, 0x01}));
+
+	// RGB1, RGB2, ARGB1, ARGB2 (unavailable), PCH, IO cover, PCB (not present), ARGB3/audio
+	board = AsrockBoard();
+	board.zoneSizes = {1, 1, 32, 0x1E, 1, 1, 1, 50};
+	board.presentZones = 0xBF;
+	controller.reset(UsbRgbController::create(id, hid));
+	assert(controller->probe() && controller->headers().size() == 2);
+	assert(controller->headers()[0].number == 1 && controller->headers()[1].number == 3);
+	assert(!controller->start(2, 10));
+
+	// The audio header follows all other zones.
+	assert(controller->start(3, 5));
+	hid.take();
+	assert(controller->write(colorRamp(5)));
 	sent = hid.take();
 	const int offset = (1 + 1 + 32 + 1 + 1) * 3;
-	const Report& chunk = sent[4 + 1].data;
+	const Report& chunk = sent[1].data;
 	assert(chunk[5 + offset - 54] == 100 && chunk[5 + offset - 54 + 1] == 0 && chunk[5 + offset - 54 + 2] == 200);
 
 	// A size of 30 would read back as an unavailable zone.
-	assert(controller->stop() && controller->start(1, 30));
-	sent = hid.take();
-	assert(sent[sent.size() - 3].data == bytes(65, {0x00, 0x15, 0x00, 0x02, 1, 1, 31, 0x1E, 1, 1, 1, 50}));
+	assert(controller->stop());
+	hid.take();
+	assert(controller->start(1, 30));
+	assert(hid.take()[1].data == bytes(65, {0x00, 0x15, 0x00, 0x02, 1, 1, 31, 0x1E, 1, 1, 1, 50}));
 
 	// A missing reply is an error.
 	hid.inputReply = nullptr;
