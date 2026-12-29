@@ -119,12 +119,17 @@ int ProviderRs232::close()
 bool ProviderRs232::powerOff()
 {
 	// Simulate power-off by writing a final "Black" to have a defined outcome
-	bool rc = false;
-	if ( writeBlack( NUM_POWEROFF_WRITE_BLACK ) >= 0 )
+	if (writeBlack(NUM_POWEROFF_WRITE_BLACK) >= 0)
 	{
-		rc = true;
+		if (_isEnabled && !_isOn && _isRefreshEnabled)
+		{
+			trackDevice(leddevice_flow, "Start rewriting black to simulate power-off") << _activeDeviceType;
+			_isBlackRewritten = true;
+			this->startRefreshTimer();
+		}
+		return true;
 	}
-	return rc;
+	return false;
 }
 
 bool ProviderRs232::tryOpen(int delayAfterConnect_ms)

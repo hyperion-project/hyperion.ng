@@ -136,6 +136,11 @@ signals:
 	void stop();
 
 	///
+	/// @brief Emits when the LED-device was enabled, which also switches it on.
+	///
+	void deviceEnabled();
+
+	///
 	/// @brief Emits when the LED-device stopped.
 	///
 	void  isStopped();
