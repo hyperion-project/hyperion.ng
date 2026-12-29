@@ -437,14 +437,14 @@ int LedDevice::writeLedUpdate(const QVector<ColorRgb>& ledValues)
 	{
 		QMutexLocker locker(&_lastLedMutex);
 		_lastWriteTime = QDateTime::currentDateTime();
-		if (_isRefreshEnabled && _isEnabled)
+		// Keep black if the device was switched off during the write
+		if (_isRefreshEnabled && _isEnabled && _isOn)
 		{
 			_lastLedValues = ledValues;
 		}
 	}
 
-	// if device requires refreshing, save Led-Values and restart the timer, but keep black if the device
-	// was switched off during the write
+	// if device requires refreshing, restart the timer
 	if (_isRefreshEnabled && _isEnabled && _isOn)
 	{
 		this->startRefreshTimer();
