@@ -1529,6 +1529,11 @@ function showInputOptionsForKey(editor, item, showForKeys, state) {
 }
 
 
+// Remove all HTML from a text that comes from a client
+function plainText(s) {
+  return DOMPurify.sanitize(String(s ?? ''), { ALLOWED_TAGS: [] });
+}
+
 function encodeHTML(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 }

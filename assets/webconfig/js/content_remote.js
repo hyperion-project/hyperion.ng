@@ -155,7 +155,7 @@ $(document).ready(function () {
     for (let i = 0; i < prios.length; i++) {
       let origin = prios[i].origin ? prios[i].origin : "System";
       const [originName, ip] = origin.split("@");
-      origin = originName;
+      origin = plainText(originName);
 
       let {
         owner,
@@ -189,11 +189,12 @@ $(document).ready(function () {
       if ("value" in prios[i]) value = prios[i].value.RGB;
 
       // Determine owner description based on component ID
-      let ownerText = owner;
+      const plaintTextOwner = plainText(owner);
+      let ownerText = plaintTextOwner;
 
       switch (componentId) {
         case "EFFECT":
-          ownerText = $.i18n('remote_effects_label_effects') + " " + owner;
+          ownerText = $.i18n('remote_effects_label_effects') + " " + plaintTextOwner;
           break;
         case "COLOR":
           ownerText = $.i18n('remote_color_label_color') + ' ' +
@@ -202,12 +203,12 @@ $(document).ready(function () {
                  title="RGB: (${value})"></div>`;
           break;
         case "IMAGE":
-          ownerText = $.i18n('remote_effects_label_picture') + (owner ? `  ${owner}` : "");
+          ownerText = $.i18n('remote_effects_label_picture') + (owner ? `  ${plaintTextOwner}` : "");
           break;
         case "GRABBER":
         case "V4L":
         case "AUDIO":        
-          ownerText = `${$.i18n("general_comp_" + componentId)}: (${owner})`;
+          ownerText = `${$.i18n("general_comp_" + componentId)}: (${plaintTextOwner})`;
           break;
         case "BOBLIGHTSERVER":
         case "FLATBUFSERVER":

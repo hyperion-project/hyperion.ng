@@ -68,7 +68,12 @@ $(window.hyperion).on("cmd-authorize-tokenRequest cmd-authorize-getPendingTokenR
         $('#modal_dialog').modal('hide');
     }
 
-    showInfoDialog("grantToken", $.i18n('conf_network_tok_grantT'), $.i18n('conf_network_tok_grantMsg') + '<br><span style="font-weight:bold">App: ' + val.comment + '</span><br><span style="font-weight:bold">Code: ' + val.id + '</span>')
+    showInfoDialog("grantToken", $.i18n('conf_network_tok_grantT'), $.i18n('conf_network_tok_grantMsg') +
+      '<br><span style="font-weight:bold">App: ' +
+      encodeHTML(val.comment) +
+      '</span><br><span style="font-weight:bold">Code: '
+      + encodeHTML(val.id) +
+      '</span>')
 
     $("#tok_grant_acc").off().on('click', function () {
       addToTokenList(val);
