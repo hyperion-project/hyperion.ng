@@ -101,6 +101,7 @@ target_link_libraries(hyperion-utils
 	PUBLIC
 		Qt${QT_VERSION_MAJOR}::Core
 		Qt${QT_VERSION_MAJOR}::Gui
+	PRIVATE
 		Qt${QT_VERSION_MAJOR}::Network
 )
 

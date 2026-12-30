@@ -11,4 +11,5 @@ add_library(ssdp STATIC
 target_link_libraries(ssdp
 	PRIVATE
 		hyperion-utils
+		Qt${QT_VERSION_MAJOR}::Network
 )

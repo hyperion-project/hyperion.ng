@@ -16,6 +16,7 @@ if(ENABLE_FLATBUF_CONNECT)
 		PUBLIC
 			hyperion-utils
 			FlatBuffers
+			Qt${QT_VERSION_MAJOR}::Network
 	)
 
 	target_include_directories(flatbufconnect PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
@@ -33,6 +34,7 @@ if(ENABLE_FLATBUF_SERVER)
 	target_link_libraries(flatbufserver
 		PUBLIC
 			hyperion-utils
+			Qt${QT_VERSION_MAJOR}::Network
 		PRIVATE
 			hyperion-netutils
 			FlatBuffers

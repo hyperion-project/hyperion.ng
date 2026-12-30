@@ -29,6 +29,8 @@ target_link_libraries(effectengine
 		hyperion-interface
 		Qt${QT_VERSION_MAJOR}::Core
 		Qt${QT_VERSION_MAJOR}::Gui
+	PRIVATE
+		Qt${QT_VERSION_MAJOR}::Network
 )
 
 if(NOT CMAKE_VERSION VERSION_LESS "3.15")

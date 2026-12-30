@@ -8,6 +8,7 @@ target_link_libraries(forwarder
 		hyperion-interface
 		hyperion-utils
 		hyperion-netutils
+		Qt${QT_VERSION_MAJOR}::Network
 		$<$<BOOL:${ENABLE_MDNS}>:mdns>
 	PRIVATE
 		$<$<BOOL:${ENABLE_FLATBUF_CONNECT}>:flatbufconnect>

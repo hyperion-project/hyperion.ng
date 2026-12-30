@@ -34,6 +34,7 @@ target_link_libraries(hyperion-api
 		hyperion
 		hyperion-utils
 	PRIVATE
+		Qt${QT_VERSION_MAJOR}::Network
 		$<$<BOOL:${ENABLE_AMLOGIC}>:amlogic-grabber>
 		$<$<BOOL:${ENABLE_DISPMANX}>:dispmanx-grabber>
 		$<$<BOOL:${ENABLE_DX}>:directx-grabber>

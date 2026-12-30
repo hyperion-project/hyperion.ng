@@ -8,6 +8,7 @@ add_library(jsonserver STATIC
 target_link_libraries(jsonserver
 	PUBLIC
 		hyperion-utils
+		Qt${QT_VERSION_MAJOR}::Network
 	PRIVATE
 		hyperion-netutils
 		hyperion-api

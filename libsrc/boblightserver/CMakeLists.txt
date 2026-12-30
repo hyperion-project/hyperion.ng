@@ -8,6 +8,7 @@ add_library(boblightserver STATIC
 target_link_libraries(boblightserver
 	PUBLIC
 		hyperion-utils
+		Qt${QT_VERSION_MAJOR}::Network
 	PRIVATE
 		hyperion-interface
 		$<$<BOOL:${ENABLE_MDNS}>:mdns>

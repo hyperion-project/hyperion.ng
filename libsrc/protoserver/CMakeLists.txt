@@ -14,6 +14,7 @@ target_link_libraries(protoclient
 		hyperion-utils
 		ProtoBuf
 		Qt${QT_VERSION_MAJOR}::Gui
+		Qt${QT_VERSION_MAJOR}::Network
 )
 
 target_include_directories(protoclient PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
@@ -26,6 +27,7 @@ add_library(protoserver STATIC
 target_link_libraries(protoserver
 	PUBLIC
 		hyperion-utils
+		Qt${QT_VERSION_MAJOR}::Network
 	PRIVATE
 		hyperion-netutils
 		protoclient

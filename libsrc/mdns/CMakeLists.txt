@@ -11,6 +11,7 @@ target_link_libraries(mdns
 	PUBLIC
 		hyperion-utils
 		qmdns
+		Qt${QT_VERSION_MAJOR}::Network
 	PRIVATE
 		$<$<BOOL:${WIN32}>:bcrypt.lib>
 )

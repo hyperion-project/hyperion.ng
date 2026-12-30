@@ -20,4 +20,5 @@ target_link_libraries(database
 		hyperion-utils
 	PRIVATE
 		Qt${QT_VERSION_MAJOR}::Sql
+		Qt${QT_VERSION_MAJOR}::Network
 )
