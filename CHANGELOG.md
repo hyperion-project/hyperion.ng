@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - ProtoBuf - Unauthenticated message-length overflow crashes Hyperion - _Thanks to @dnehring7 for reporting and fixing_
   - WebUI - An open Remote Control page no longer switches the LED device (or another component) on and off endlessly after its configuration was saved in another browser tab or by another client - _Thanks to @dnehring7_
   - SSDPHandler - One SSDP packet with MX 0 ends hyperiond - _Thanks to @Ionavel for reporting and fixing_
+  - RGBW - White algorithms "Cold white" and "Neutral white" no longer dim colours without a white part, e.g. pure red was sent with less than half of its brightness
 
 ---
 ### Technical

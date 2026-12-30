@@ -27,6 +27,9 @@ link_to_hyperion(test_ImageRgb hyperion-utils)
 add_executable(test_imageresampler TestImageResampler.cpp)
 target_link_libraries(test_imageresampler hyperion-utils)
 
+add_executable(test_rgbtorgbw TestRgbToRgbw.cpp)
+target_link_libraries(test_rgbtorgbw hyperion-utils)
+
 add_executable(test_leddevice_lifecycle TestLedDeviceLifecycle.cpp)
 link_to_hyperion(test_leddevice_lifecycle)
 
