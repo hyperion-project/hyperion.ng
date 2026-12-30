@@ -377,13 +377,13 @@ if(ENABLE_MDNS)
         endif()
 
 		if(qmdnsengine_VERSION)
-			define_property(TARGET PROPERTY QMDNSENGINE_VERSION_PROPERTY
+			define_property(TARGET PROPERTY INTERFACE_QMDNSENGINE_VERSION_PROPERTY
 				BRIEF_DOCS "Custom QMdnsEngine version target property."
 				FULL_DOCS "Custom QMdnsEngine version target property."
 			)
 
 			set_target_properties(qmdns PROPERTIES
-				QMDNSENGINE_VERSION_PROPERTY ${qmdnsengine_VERSION}
+				INTERFACE_QMDNSENGINE_VERSION_PROPERTY ${qmdnsengine_VERSION}
 			)
 		endif()
 	endif()
@@ -502,13 +502,13 @@ if(ENABLE_FLATBUF_SERVER OR ENABLE_FLATBUF_CONNECT)
 		endif()
 
 		if(Flatbuffers_VERSION)
-			define_property(TARGET PROPERTY FLATBUFFERS_VERSION_PROPERTY
+			define_property(TARGET PROPERTY INTERFACE_FLATBUFFERS_VERSION_PROPERTY
 				BRIEF_DOCS "Custom FlatBuffers version target property."
 				FULL_DOCS "Custom FlatBuffers version target property."
 			)
 
 			set_target_properties(FlatBuffers PROPERTIES
-				FLATBUFFERS_VERSION_PROPERTY ${Flatbuffers_VERSION}
+				INTERFACE_FLATBUFFERS_VERSION_PROPERTY ${Flatbuffers_VERSION}
 			)
 		endif()
 	endif()
@@ -748,13 +748,13 @@ if(ENABLE_PROTOBUF_SERVER)
 		endif()
 
 		if(Protobuf_VERSION)
-			define_property(TARGET PROPERTY PROTOBUF_VERSION_PROPERTY
+			define_property(TARGET PROPERTY INTERFACE_PROTOBUF_VERSION_PROPERTY
 				BRIEF_DOCS "Custom Protocol Buffers version target property."
 				FULL_DOCS "Custom Protocol Buffers version target property."
 			)
 
 			set_target_properties(ProtoBuf PROPERTIES
-				PROTOBUF_VERSION_PROPERTY ${Protobuf_VERSION}
+				INTERFACE_PROTOBUF_VERSION_PROPERTY ${Protobuf_VERSION}
 			)
 		endif()
 	endif()
