@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - WebUI - Return a valid Content-Type for static assets to prevent module loading failures. Handle OS without Mime-Type database.
   - WebUI - Explain why a password change is blocked, including authorization failures and the need to change the default password before using the API
   - WebUI - Scripts can be run in the web interface, e.g. via a token request - _Thanks to @Ionavel for reporting and fixing_
+  - WebUI - Scripts can be run in the web interface for instances, LED names
   - MdnsBrowser compile errors when ENABLE_MDNS is false (#2024)
   - LinearColorSmoothing - fix incorrect output interval calculation, fix handling for update frequency >= 1000Hz
   - macOS Screen Capture - Do not take a one-shot screenshot per frame. Use a continuous ScreenCaptureKit stream instead, which is established once. This removes the per-frame shareable content enumeration (WindowServer/replayd CPU) and stops the Screen Recording indicator from flickering, which pinned the macOS Control Center close to 100% CPU (#2046, #2039, #1921)

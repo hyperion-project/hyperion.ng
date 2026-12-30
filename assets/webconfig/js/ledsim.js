@@ -185,7 +185,8 @@ $(document).ready(function () {
       if (toggleLedsNum) {
         ledsCanvasNodeCtx.fillStyle = "white";
         ledsCanvasNodeCtx.textAlign = "center";
-        ledsCanvasNodeCtx.fillText(((led.name) ? led.name : idx), (led.hmin * canvas_width) + (((led.hmax - led.hmin) * canvas_width) / 2), (led.vmin * canvas_height) + (((led.vmax - led.vmin) * canvas_height) / 2));
+        const ledName = plainText(led.name) || idx;
+        ledsCanvasNodeCtx.fillText(ledName, (led.hmin * canvas_width) + (((led.hmax - led.hmin) * canvas_width) / 2), (led.vmin * canvas_height) + (((led.vmax - led.vmin) * canvas_height) / 2));
       }
 
       // increment colorsPosition
