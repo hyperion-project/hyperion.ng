@@ -39,6 +39,7 @@ target_link_libraries(webserver
 		Qt${QT_VERSION_MAJOR}::WebSockets
 		hyperion
 		hyperion-utils
+		hyperion-netutils
 		hyperion-api
 )
 

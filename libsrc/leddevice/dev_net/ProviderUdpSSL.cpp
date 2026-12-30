@@ -12,7 +12,7 @@
 
 // Local Hyperion includes
 #include "ProviderUdpSSL.h"
-#include <utils/NetUtils.h>
+#include <netutils/NetUtils.h>
 
 #include "mbedtls/version.h"
 

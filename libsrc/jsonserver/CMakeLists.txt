@@ -9,6 +9,7 @@ target_link_libraries(jsonserver
 	PUBLIC
 		hyperion-utils
 	PRIVATE
+		hyperion-netutils
 		hyperion-api
 		hyperion
 )

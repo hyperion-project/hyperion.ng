@@ -6,7 +6,7 @@
 
 #include <QUrlQuery>
 
-#include <utils/NetOrigin.h>
+#include <netutils/NetOrigin.h>
 
 Q_LOGGING_CATEGORY(comm_http_server_track, "hyperion.comm.http.server.track");
 

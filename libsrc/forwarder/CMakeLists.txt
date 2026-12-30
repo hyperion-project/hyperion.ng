@@ -7,6 +7,7 @@ target_link_libraries(forwarder
 	PUBLIC
 		hyperion-interface
 		hyperion-utils
+		hyperion-netutils
 		$<$<BOOL:${ENABLE_MDNS}>:mdns>
 	PRIVATE
 		$<$<BOOL:${ENABLE_FLATBUF_CONNECT}>:flatbufconnect>

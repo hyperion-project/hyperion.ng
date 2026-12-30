@@ -64,6 +64,7 @@ target_link_libraries(${PROJECT_NAME}
 	PRIVATE
 		commandline
 		hyperion
+		hyperion-netutils
 		jsonserver
 		webserver
 		ssdp

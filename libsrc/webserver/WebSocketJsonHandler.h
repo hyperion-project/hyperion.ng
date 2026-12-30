@@ -9,7 +9,7 @@
 #include <QWeakPointer>
 #include <QLoggingCategory>
 
-#include <utils/NetOrigin.h>
+#include <netutils/NetOrigin.h>
 
 Q_DECLARE_LOGGING_CATEGORY(comm_websocket_track);
 Q_DECLARE_LOGGING_CATEGORY(comm_websocket_receive);

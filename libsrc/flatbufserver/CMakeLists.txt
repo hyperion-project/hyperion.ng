@@ -34,6 +34,7 @@ if(ENABLE_FLATBUF_SERVER)
 		PUBLIC
 			hyperion-utils
 		PRIVATE
+			hyperion-netutils
 			FlatBuffers
 	)
 

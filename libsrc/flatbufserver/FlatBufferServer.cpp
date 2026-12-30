@@ -7,7 +7,7 @@
 #include "FlatBufferClient.h"
 #include "HyperionConfig.h"
 
-#include <utils/NetOrigin.h>
+#include <netutils/NetOrigin.h>
 #include <utils/GlobalSignals.h>
 #include "utils/MemoryTracker.h"
 

@@ -12,7 +12,7 @@
 #include <QTcpServer>
 
 // netUtil
-#include <utils/NetUtils.h>
+#include <netutils/NetUtils.h>
 
 using namespace hyperion;
 

@@ -11,6 +11,8 @@
 #include <utils/Logger.h>
 #include <utils/GlobalSignals.h>
 
+// net utils
+#include <netutils/HostResolver.h>
 // mDNS net utils
 #include <mdns/MdnsNetUtils.h>
 

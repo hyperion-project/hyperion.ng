@@ -112,6 +112,7 @@ if(ENABLE_DEV_NETWORK)
 	target_link_libraries(leddevice
 		PRIVATE
 			Qt${QT_VERSION_MAJOR}::Network
+			hyperion-netutils
 			ssdp
 			MbedTLS
 	)

@@ -7,13 +7,14 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QHostAddress>
+#include <QHostInfo>
 #include <QRegularExpression>
 
 // Utility includes
 #include <HyperionConfig.h>
 #include <utils/Logger.h>
 #include <utils/WaitTime.h>
-#include <utils/NetUtils.h>
+#include <netutils/NetUtils.h>
 #include <utils/JsonUtils.h>
 #include <utils/MemoryTracker.h>
 

@@ -1,7 +1,7 @@
 #include <webserver/QtHttpClientWrapper.h>
 #include <webserver/QtHttpServer.h>
 #include <events/EventHandler.h>
-#include <utils/NetOrigin.h>
+#include <netutils/NetOrigin.h>
 
 #include <QCoreApplication>
 #include <QElapsedTimer>

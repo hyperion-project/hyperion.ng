@@ -1,7 +1,11 @@
 #pragma once
 
-#include <utils/NetUtils.h>
-#include <utils/MdnsUtils.h>
+#include <QEventLoop>
+#include <QJsonArray>
+
+#include <HyperionConfig.h>
+#include <netutils/NetUtils.h>
+#include <netutils/MdnsUtils.h>
 
 #ifdef ENABLE_MDNS
 #include <mdns/MdnsBrowser.h>
@@ -208,48 +212,6 @@ inline bool convertMdnsToIp(QSharedPointer<Logger> log, QString& mdnsName)
 {
 	int ignoredPort {MAX_PORT};
 	return convertMdnsToIp(log, mdnsName, ignoredPort);
-}
-
-///
-/// @brief Resolve a hostname(DNS) or mDNS service- or hostname into an IP-address. A given IP-address will be passed through
-/// @param[in/out] log         The logger of the caller to print
-/// @param[in]     hostname    The hostname/mDNS service name to be resolved
-/// @param[out]    hostAddress The resolved IP-Address
-/// @param[in/out] port        The port provided by the mDNS service, if not mDNS the input port is returned
-/// @return        True on success else false
-///
-inline bool resolveHostToAddress(QSharedPointer<Logger> log, const QString &hostname, QHostAddress &hostAddress, int &port, QAbstractSocket::NetworkLayerProtocol protocol = QAbstractSocket::AnyIPProtocol)
-{
-	QString resolvedHost{hostname};
-
-	if (!convertMdnsToIp(log, resolvedHost, port, protocol))
-	{
-		return false;
-	}
-
-	if (!hostAddress.setAddress(resolvedHost))
-	{
-		QHostInfo const hostInfo = QHostInfo::fromName(resolvedHost);
-		if (hostInfo.error() != QHostInfo::NoError)
-		{
-
-			QString const errorText = QString("Failed resolving hostname [%1] into an IP-address. Error: [%2] %3")
-										  .arg(hostname)
-										  .arg(hostInfo.error())
-										  .arg(hostInfo.errorString());
-			Error(log, "%s", QSTRING_CSTR(errorText));
-			return false;
-		}
-		hostAddress = hostInfo.addresses().at(0);
-		Debug(log, "Successfully resolved hostname [%s] to IP-address [%s]", QSTRING_CSTR(hostname), QSTRING_CSTR(hostAddress.toString()));
-	}
-	return true;
-}
-
-inline bool resolveHostToAddress(QSharedPointer<Logger> log, const QString& hostname, QHostAddress& hostAddress)
-{
-	int ignoredPort {MAX_PORT};
-	return resolveHostToAddress(log, hostname, hostAddress, ignoredPort);
 }
 
 }

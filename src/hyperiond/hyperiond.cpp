@@ -70,7 +70,7 @@
 #include <effectengine/EffectFileHandler.h>
 #endif
 // NetOrigin singleton
-#include <utils/NetOrigin.h>
+#include <netutils/NetOrigin.h>
 
 // InstanceManager Hyperion
 #include <hyperion/HyperionIManager.h>

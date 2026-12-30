@@ -3,21 +3,8 @@
 #include <QTcpServer>
 #include <QUrl>
 #include <QHostAddress>
-#include <QHostInfo>
-#include <QThread>
-#include <QEventLoop>
-#include <QTimer>
-#include <QJsonArray>
-#include <utility>
 
-#include <HyperionConfig.h>
 #include <utils/Logger.h>
-
-#include <utils/MdnsUtils.h>
-#ifdef ENABLE_MDNS
-#include <mdns/MdnsBrowser.h>
-#include <mdns/MdnsServiceRegister.h>
-#endif
 
 namespace NetUtils {
 

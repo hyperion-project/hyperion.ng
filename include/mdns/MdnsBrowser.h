@@ -3,7 +3,7 @@
 
 #include <chrono>
 
-#include <utils/MdnsUtils.h>
+#include <netutils/MdnsUtils.h>
 
 #include <qmdnsengine/server.h>
 #include <qmdnsengine/service.h>

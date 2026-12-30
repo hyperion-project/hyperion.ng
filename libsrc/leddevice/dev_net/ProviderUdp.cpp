@@ -13,8 +13,8 @@
 #include <QUdpSocket>
 #include <QHostInfo>
 
-// mDNS net utils
-#include <mdns/MdnsNetUtils.h>
+// net utils
+#include <netutils/HostResolver.h>
 
 ProviderUdp::ProviderUdp(const QJsonObject& deviceConfig)
 	: LedDevice(deviceConfig)

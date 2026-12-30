@@ -53,11 +53,6 @@ add_library(hyperion-utils STATIC
 	# Logger
 	${CMAKE_SOURCE_DIR}/include/utils/Logger.h
 	${CMAKE_SOURCE_DIR}/libsrc/utils/Logger.cpp
-	# IP adress/Port checker
-	${CMAKE_SOURCE_DIR}/include/utils/NetOrigin.h
-	${CMAKE_SOURCE_DIR}/libsrc/utils/NetOrigin.cpp
-	${CMAKE_SOURCE_DIR}/include/utils/NetUtils.h
-	${CMAKE_SOURCE_DIR}/include/utils/MdnsUtils.h
 	# Process namespace (Hyperion restart)
 	${CMAKE_SOURCE_DIR}/include/utils/Process.h
 	${CMAKE_SOURCE_DIR}/libsrc/utils/Process.cpp

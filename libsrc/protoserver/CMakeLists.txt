@@ -27,6 +27,7 @@ target_link_libraries(protoserver
 	PUBLIC
 		hyperion-utils
 	PRIVATE
+		hyperion-netutils
 		protoclient
 		Qt${QT_VERSION_MAJOR}::Gui
 )

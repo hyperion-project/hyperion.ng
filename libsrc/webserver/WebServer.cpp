@@ -7,7 +7,7 @@
 #include <QJsonObject>
 
 // netUtil
-#include <utils/NetUtils.h>
+#include <netutils/NetUtils.h>
 
 // Constants
 namespace {
