@@ -148,6 +148,7 @@ void Hyperion::start()
 	_ledDeviceWrapper = MAKE_TRACKED_SHARED(LedDeviceWrapper, sharedFromThis());
 	connect(this, &Hyperion::compStateChangeRequest, _ledDeviceWrapper.get(), &LedDeviceWrapper::handleComponentState);
 	connect(this, &Hyperion::ledDeviceData, _ledDeviceWrapper.get(), &LedDeviceWrapper::updateLeds);
+	connect(_ledDeviceWrapper.get(), &LedDeviceWrapper::deviceEnabled, this, &Hyperion::handleLedDeviceEnabled);
 
 	if (!_ledDeviceWrapper->createLedDevice(ledDeviceSettings))
 	{
@@ -732,6 +733,15 @@ void Hyperion::handleSourceAvailability(int priority)
 			}
 			_deviceSmooth->setPause(false);
 		}
+	}
+}
+
+void Hyperion::handleLedDeviceEnabled()
+{
+	// Enabling a device switches it on. The lowest priority is always registered, it is no source.
+	if (!_muxer.isNull() && !_BGEffectHandler.isNull() && _muxer->getPriorities().size() == 1)
+	{
+		handleSourceAvailability(PriorityMuxer::LOWEST_PRIORITY);
 	}
 }
 

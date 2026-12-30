@@ -47,7 +47,8 @@ protected:
 	bool restoreState() override;
 
 private:
-	int fail(const QString& message, bool isRecoverable = true);
+	/// @param message By value: close() deletes the controller, which holds its last error.
+	int fail(QString message, bool isRecoverable = true);
 	UsbRgbController::LedType ledType() const;
 	/// Scales the colors, converts them for an RGBW strip and sends them.
 	bool sendFrame(const QVector<ColorRgb>& colors);

@@ -171,13 +171,14 @@ function updateHyperionInstanceListing() {
 
     instances.forEach((instance, index) => {
       const isRunningMarker = isInstanceRunning(instance.instance) ? "component-on" : "";
+      const instanceName = plainText(instance.friendly_name);
 
       const html = `
         <li id="hyperioninstance_${instance.instance}">
           <a>
             <div>
               <i class="fa fa-circle fa-fw ${isRunningMarker}"></i>
-              <span>${instance.friendly_name}</span>
+              <span>${instanceName}</span>
             </div>
           </a>
         </li>
@@ -1528,6 +1529,11 @@ function showInputOptionsForKey(editor, item, showForKeys, state) {
   showInputOptions(item, elements, state);
 }
 
+
+// Remove all HTML from a text that comes from a client
+function plainText(s) {
+  return DOMPurify.sanitize(String(s ?? ''), { ALLOWED_TAGS: [] });
+}
 
 function encodeHTML(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');

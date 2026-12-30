@@ -73,7 +73,8 @@ function createLedPreview(leds) {
       "top:" + (led.vmin * canvas_height) + "px;" +
       "width:" + ((led.hmax - led.hmin) * (canvas_width - 1)) + "px;" +
       "height:" + ((led.vmax - led.vmin) * (canvas_height - 1)) + "px;";
-    leds_html += '<div id="' + led_id + '" class="led" style="' + bgcolor + pos + '" title="' + idx + '"><span id="' + led_id + '_num" class="led_prev_num">' + ((led.name) ? led.name : idx) + '</span></div>';
+    const ledName = plainText(led.name) || idx;
+    leds_html += '<div id="' + led_id + '" class="led" style="' + bgcolor + pos + '" title="' + idx + '"><span id="' + led_id + '_num" class="led_prev_num">' + ledName + '</span></div>';
   }
   $('#leds_preview').html(leds_html);
   $('#ledc_0').css({ "background-color": "black", "z-index": "12" });

@@ -273,7 +273,7 @@ $(document).ready(function () {
       list.forEach(token => {
         const lastUse = token.last_use || "-";
         const btn = `<button id="tok${token.id}" type="button" class="btn btn-danger">${$.i18n('general_btn_delete')}</button>`;
-        $('.tktbody').append(createTableRow([token.id, token.comment, lastUse, btn], false, true));
+        $('.tktbody').append(createTableRow([token.id, plainText(token.comment), lastUse, btn], false, true));
         $(`#tok${token.id}`).off().on('click', () => handleDeleteToken(token.id));
       });
     }

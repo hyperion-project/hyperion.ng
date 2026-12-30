@@ -483,6 +483,11 @@ private slots:
 	void handleSourceAvailability(int priority);
 
 	///
+	/// @brief Switch the LED-device off again, if it was enabled while there is no input source
+	///
+	void handleLedDeviceEnabled();
+
+	///
 	/// @brief Handle updates requested.
 	///
 	void handleUpdate();

@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QTcpServer>
 #include <QTcpSocket>
+#include <QTimer>
 
 #include <netutils/NetOrigin.h>
 #include <utils/GlobalSignals.h>
@@ -99,7 +100,9 @@ void ProtoServer::clientDisconnected()
 	{
 		if (_openConnections.at(i).get() == client)
 		{
-			_openConnections.remove(i);
+			// The signal may come from within a function of the client, e.g. when sending a reply fails.
+			// Keep the client until control is back in the event loop.
+			QTimer::singleShot(0, this, [connection = _openConnections.takeAt(i)]() { Q_UNUSED(connection); });
 			break;
 		}
 	}
@@ -144,8 +147,9 @@ void ProtoServer::close()
 	qCDebug(proto_server_flow) << "Close Protocol Buffer server. Number of open connections:" << _openConnections.size();
 	if(_server->isListening())
 	{
-		// close client connections
-		for(const auto& client : _openConnections)
+		// close client connections, on a copy as clientDisconnected() removes them from the list
+		const auto connections = _openConnections;
+		for(const auto& client : connections)
 		{
 			client->forceClose();
 		}

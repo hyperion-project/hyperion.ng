@@ -174,9 +174,10 @@ void Rgb_to_Rgbw(ColorRgb input, ColorRgbw * output, WhiteAlgorithm algorithm, i
             auto _b = static_cast<uint8_t>(qMin((uint32_t)(ROUND_DIVIDE(blue * input.blue,  0xFF)), (uint32_t)0xFF));
 
             output->white = qMin(_r, qMin(_g, _b));
-            output->red = input.red - _r;
-            output->green = input.green - _g;
-            output->blue = input.blue - _b;
+            // Take only the share the white LED provides out of the colours
+            output->red = input.red - static_cast<uint8_t>(ROUND_DIVIDE(red * output->white, 0xFF));
+            output->green = input.green - static_cast<uint8_t>(ROUND_DIVIDE(green * output->white, 0xFF));
+            output->blue = input.blue - static_cast<uint8_t>(ROUND_DIVIDE(blue * output->white, 0xFF));
 
             auto _w = static_cast<uint8_t>(qMin((uint32_t)(ROUND_DIVIDE(gain * output->white,  0xFF)), (uint32_t)0xFF));
             output->white = _w;

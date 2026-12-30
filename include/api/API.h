@@ -220,22 +220,6 @@ protected:
 	///
 	QString setInstanceName(quint8 index, const QString &name);
 
-#if defined(ENABLE_EFFECTENGINE)
-	///
-	/// @brief Delete an effect. Requires ADMIN ACCESS
-	/// @param name The effect name
-	/// @return  True on success else false
-	///
-	QString deleteEffect(const QString &name) const;
-
-	///
-	/// @brief Delete an effect. Requires ADMIN ACCESS
-	/// @param name The effect name
-	/// @return  True on success else false
-	///
-	QString saveEffect(const QJsonObject &data) const;
-#endif
-
 	///
 	/// @brief Set the authorizationn state
 	/// @param authorized  True, if authorized

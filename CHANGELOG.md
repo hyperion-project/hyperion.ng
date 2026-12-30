@@ -38,9 +38,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - EffectModule - Reference Counting (Use-After-Free) bugs (#2010) - _Thanks to @wr-web_
   - EffectEngine - Follow-up Python C-API null-pointer and stability fixes (#2011)
   - EffectFileHandler - Path traversal vulnerability when saving user-defined effects (#2011)
+  - Effects - Effects can be created and deleted without the admin; only scripts of known effects are executed - _Thanks to @Ionavel for reporting and fixing, thanks to @deus-rex-sec to reporting the same _
+  - Effects - Effect with uploaded images failed to access the file - _Thanks to @Ionavel for reporting_
   - Effect scripts: Minor stability and style fixes in `pacman.py`, `traces.py`, `trails.py`(#2011)
   - WebUI - Return a valid Content-Type for static assets to prevent module loading failures. Handle OS without Mime-Type database.
   - WebUI - Explain why a password change is blocked, including authorization failures and the need to change the default password before using the API
+  - WebUI - An open Remote Control page no longer switches the LED device (or another component) on and off endlessly after its configuration was saved in another browser tab or by another client - _Thanks to @dnehring7_ 
+  - WebUI - Scripts can be run in the web interface, e.g. via a token request - _Thanks to @Ionavel for reporting and fixing_
+  - WebUI - Scripts can be run in the web interface for instances, LED names
   - MdnsBrowser compile errors when ENABLE_MDNS is false (#2024)
   - LinearColorSmoothing - fix incorrect output interval calculation, fix handling for update frequency >= 1000Hz
   - macOS Screen Capture - Do not take a one-shot screenshot per frame. Use a continuous ScreenCaptureKit stream instead, which is established once. This removes the per-frame shareable content enumeration (WindowServer/replayd CPU) and stops the Screen Recording indicator from flickering, which pinned the macOS Control Center close to 100% CPU (#2046, #2039, #1921)
@@ -57,15 +62,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Logger - Flush each log line written to stdout, so informational messages reach the systemd journal immediately - _Thanks to @dnehring7_
   - Effects - Stopping an effect no longer leaves the LEDs frozen on its last frame, and an effect restarted right after a stop runs - _Thanks to @dnehring7_
   - Hyperion - A FlatBuffer client that disconnects while Hyperion stops no longer crashes the daemon (SIGSEGV in EffectEngine::channelCleared) - _Thanks to @dnehring7_
+  - UDP-RAW, DDP and WLED - LEDs with a white channel (RGBW) no longer get wrong colours from memory that was already freed
+  - LedDevice - A device that rewrites its LEDs (e.g. Philips Hue with the Entertainment API) no longer ignores all colours when there was no source during the first rewrite interval (#2116)
+  - LedDevice - The last LED update is no longer lost, if it arrives while the device is still being written to, before its latch time is over or while the device is being switched off
   - LedDevice - Disabling the device cancels a pending enable retry, so the retry cannot reopen a device that was switched off - _Thanks to @dnehring7_
   - LedDevice - A recoverable error while switching on an enabled device (e.g. a network timeout when a source becomes available again) is retried, instead of leaving the device disabled until it is re-enabled by hand
   - LedDevice - Yeelight: Music Mode selects wrong callback IPv4 with VPN / virtual network adapters (#2129)
   - LinearColorSmoothing - Changing the LED count (LED device or layout) while colours fade no longer reads or writes past the end of the smoothing buffers, which crashed Hyperion
-  - FlatBuffer: Unauthenticated NV12 image with undersized planes reads past a heap buffer- _Thanks to @JGHyun for reporting_-
+  - LedDevice - A device enabled while there is no source, e.g. by saving its settings, is switched off again, instead of staying on with black LEDs - _Thanks to @dnehring7_
+  - LedDevice - Serial devices with a rewrite time keep black rewritten while there is no source. Before, rewriting stopped when a source was cleared, and e.g. WLED on a serial port went back to its default colour
+  - FlatBuffer: Unauthenticated NV12 image with undersized planes reads past a heap buffer- _Thanks to @JGHyun for reporting_
   - FlatBuffer/Protobuf/API - Image size check overflows - _Thanks to @JGHyun for reporting_
-  - FlatBuffer - A message length close to 4 GB overflowed the size check and crashed Hyperion - _Thanks to @Mitchx-Dev for reporting and fixing_-
-  - WebUI - An open Remote Control page no longer switches the LED device (or another component) on and off endlessly after its configuration was saved in another browser tab or by another client - _Thanks to @dnehring7_
+  - FlatBuffer - A message length close to 4 GB overflowed the size check and crashed Hyperion - _Thanks to @Mitchx-Dev for reporting and fixing_
+  - ProtoBuf - Unauthenticated message-length overflow crashes Hyperion - _Thanks to @dnehring7 for reporting and fixing_
+  - FlatBuffer/Protobuf - A client that resets its connection while a reply is sent no longer crashes Hyperion - _Thanks to @deus-rex-sec for reporting and fixing_
   - SSDPHandler - One SSDP packet with MX 0 ends hyperiond - _Thanks to @Ionavel for reporting and fixing_
+  - RGBW - White algorithms "Cold white" and "Neutral white" no longer dim colours without a white part, e.g. pure red was sent with less than half of its brightness
 
 ---
 ### Technical

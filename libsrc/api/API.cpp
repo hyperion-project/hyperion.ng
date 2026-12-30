@@ -442,36 +442,6 @@ QString API::setInstanceName(quint8 index, const QString &name)
 	return NO_AUTHORIZATION;
 }
 
-#if defined(ENABLE_EFFECTENGINE)
-QString API::deleteEffect(const QString &name) const
-{
-	if (_adminAuthorized)
-	{
-		QString res;
-		if (auto hyperion = _hyperionWeak.toStrongRef())
-		{
-			QMetaObject::invokeMethod(hyperion.get(), "deleteEffect", Qt::BlockingQueuedConnection, Q_RETURN_ARG(QString, res), Q_ARG(QString, name));
-		}
-		return res;
-	}
-	return NO_AUTHORIZATION;
-}
-
-QString API::saveEffect(const QJsonObject &data) const
-{
-	if (_adminAuthorized)
-	{
-		QString res;
-		if (auto hyperion = _hyperionWeak.toStrongRef())
-		{
-			QMetaObject::invokeMethod(hyperion.get(), "saveEffect", Qt::BlockingQueuedConnection, Q_RETURN_ARG(QString, res), Q_ARG(QJsonObject, data));
-		}
-		return res;
-	}
-	return NO_AUTHORIZATION;
-}
-#endif
-
 QString API::updateHyperionPassword(const QString &password, const QString &newPassword) const
 {
 	if (!_adminAuthorized)
