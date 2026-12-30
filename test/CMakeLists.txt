@@ -93,6 +93,11 @@ link_to_hyperion(test_image2ledsmap hyperion-utils)
 if(NOT WIN32)
 	add_executable(test_decipher_trace TestDecipherTrace.cpp)
 	target_link_libraries(test_decipher_trace hyperion-utils)
+
+	if(ENABLE_PROTOBUF_SERVER AND ENABLE_FLATBUF_SERVER)
+		add_executable(test_proto_flatbuffer_client_reset TestProtoFlatbufferClientReset.cpp)
+		target_link_libraries(test_proto_flatbuffer_client_reset protoserver flatbufserver)
+	endif()
 endif()
 
 ######### These tests are broken. May they fix someone ##########

@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Effect scripts: Minor stability and style fixes in `pacman.py`, `traces.py`, `trails.py`(#2011)
   - WebUI - Return a valid Content-Type for static assets to prevent module loading failures. Handle OS without Mime-Type database.
   - WebUI - Explain why a password change is blocked, including authorization failures and the need to change the default password before using the API
+  - WebUI - An open Remote Control page no longer switches the LED device (or another component) on and off endlessly after its configuration was saved in another browser tab or by another client - _Thanks to @dnehring7_ 
   - WebUI - Scripts can be run in the web interface, e.g. via a token request - _Thanks to @Ionavel for reporting and fixing_
   - WebUI - Scripts can be run in the web interface for instances, LED names
   - MdnsBrowser compile errors when ENABLE_MDNS is false (#2024)
@@ -74,7 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - FlatBuffer/Protobuf/API - Image size check overflows - _Thanks to @JGHyun for reporting_
   - FlatBuffer - A message length close to 4 GB overflowed the size check and crashed Hyperion - _Thanks to @Mitchx-Dev for reporting and fixing_
   - ProtoBuf - Unauthenticated message-length overflow crashes Hyperion - _Thanks to @dnehring7 for reporting and fixing_
-  - WebUI - An open Remote Control page no longer switches the LED device (or another component) on and off endlessly after its configuration was saved in another browser tab or by another client - _Thanks to @dnehring7_
+  - FlatBuffer/Protobuf - A client that resets its connection while a reply is sent no longer crashes Hyperion - _Thanks to @deus-rex-sec for reporting and fixing_
   - SSDPHandler - One SSDP packet with MX 0 ends hyperiond - _Thanks to @Ionavel for reporting and fixing_
   - RGBW - White algorithms "Cold white" and "Neutral white" no longer dim colours without a white part, e.g. pure red was sent with less than half of its brightness
 

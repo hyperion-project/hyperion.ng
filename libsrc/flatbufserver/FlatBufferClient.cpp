@@ -57,8 +57,8 @@ void FlatBufferClient::readyRead()
 	_timeoutTimer->start();
 	_receiveBuffer += _socket->readAll();
 
-	// check if we can read a header
-	while(_receiveBuffer.size() >= 4)
+	// check if we can read a header, stop when the client got disconnected while a message was handled
+	while(_socket != nullptr && _receiveBuffer.size() >= 4)
 	{
 		// Directly read message size
 		auto* raw = reinterpret_cast<const uint8_t*>(_receiveBuffer.constData());
@@ -102,13 +102,17 @@ void FlatBufferClient::noDataReceived()
 void FlatBufferClient::forceClose()
 {
 	qCDebug(flatbuffer_server_client_flow) << "Forcing close of client" << QString("%1@%2").arg(_origin, _clientAddress);
-	_socket->close();
+	if (_socket != nullptr)
+	{
+		_socket->close();
+	}
 }
 
 void FlatBufferClient::disconnected()
 {
 	Debug(_log, "Disconnected client \"%s\"", QSTRING_CSTR(QString("%1@%2").arg(_origin, _clientAddress)));
 	_socket->deleteLater();
+	_socket = nullptr;
 	if (_priority != 0 && _priority >= FLATBUFFER_PRIORITY_MIN && _priority <= FLATBUFFER_PRIORITY_MAX)
 	{
 		emit clearGlobalInput(_priority);
@@ -355,9 +359,15 @@ void FlatBufferClient::sendMessage(const uint8_t* data, size_t size)
 		uint8_t( size	     & 0xFF)
 	};
 
-	// write message
-	_socket->write(reinterpret_cast<const char*>(header), sizeof(header));
-	_socket->write(reinterpret_cast<const char *>(data), static_cast<qint64>(size));
+	// write message, this may detect that the client is gone, disconnected() then resets _socket
+	if (_socket->write(reinterpret_cast<const char*>(header), sizeof(header)) < 0 || _socket == nullptr)
+	{
+		return;
+	}
+	if (_socket->write(reinterpret_cast<const char *>(data), static_cast<qint64>(size)) < 0 || _socket == nullptr)
+	{
+		return;
+	}
 	_socket->flush();
 }
 

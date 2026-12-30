@@ -38,6 +38,8 @@ ProtoClientConnection::ProtoClientConnection(QTcpSocket* socket, int timeout, QO
 
 void ProtoClientConnection::readyRead()
 {
+	if (_socket == nullptr) { return; }
+
 	_receiveBuffer += _socket->readAll();
 
 	// check if we can read a message size
@@ -74,9 +76,11 @@ void ProtoClientConnection::readyRead()
 	{
 		sendErrorReply("Unable to parse message");
 	}
-
-	// handle the message
-	handleMessage(message);
+	else
+	{
+		// handle the message
+		handleMessage(message);
+	}
 
 	// remove message data from buffer
 	_receiveBuffer = _receiveBuffer.mid(messageSize + 4);
@@ -86,13 +90,17 @@ void ProtoClientConnection::forceClose()
 {
 	qCDebug(proto_server_client_flow) << "Forcing close of client" << QString("PROTO1@%2").arg( _clientAddress);
 	_timeoutTimer->stop();
-	_socket->close();
+	if (_socket != nullptr)
+	{
+		_socket->close();
+	}
 }
 
 void ProtoClientConnection::disconnected()
 {
 	Debug(_log, "Socket Closed");
 	_socket->deleteLater();
+	_socket = nullptr;
 	emit clearGlobalInput(_priority);
 	emit clientDisconnected();
 }
@@ -279,8 +287,15 @@ void ProtoClientConnection::sendMessage(const google::protobuf::Message &message
 	std::string serializedReply = message.SerializeAsString();
 	auto size = static_cast<uint32_t>(serializedReply.size());
 	uint8_t sizeData[] = {uint8_t(size >> 24), uint8_t(size >> 16), uint8_t(size >> 8), uint8_t(size)};
-	_socket->write((const char *) sizeData, sizeof(sizeData));
-	_socket->write(serializedReply.data(), serializedReply.length());
+	// writing may detect that the client is gone, disconnected() then resets _socket
+	if (_socket->write((const char *) sizeData, sizeof(sizeData)) < 0 || _socket == nullptr)
+	{
+		return;
+	}
+	if (_socket->write(serializedReply.data(), serializedReply.length()) < 0 || _socket == nullptr)
+	{
+		return;
+	}
 	_socket->flush();
 }
 
