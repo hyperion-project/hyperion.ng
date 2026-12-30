@@ -171,13 +171,14 @@ function updateHyperionInstanceListing() {
 
     instances.forEach((instance, index) => {
       const isRunningMarker = isInstanceRunning(instance.instance) ? "component-on" : "";
+      const instanceName = plainText(instance.friendly_name);
 
       const html = `
         <li id="hyperioninstance_${instance.instance}">
           <a>
             <div>
               <i class="fa fa-circle fa-fw ${isRunningMarker}"></i>
-              <span>${instance.friendly_name}</span>
+              <span>${instanceName}</span>
             </div>
           </a>
         </li>

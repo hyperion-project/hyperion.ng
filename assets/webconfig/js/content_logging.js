@@ -171,7 +171,7 @@ $(document).ready(function () {
           if (logger_subname.startsWith("I")) {
             var instanceNum = logger_subname.substring(1);
             if (window.serverInfo.instance[instanceNum]) {
-              subComponent = window.serverInfo.instance[instanceNum].friendly_name;
+              subComponent = plainText(window.serverInfo.instance[instanceNum].friendly_name);
             } else {
               subComponent = instanceNum;
             }
