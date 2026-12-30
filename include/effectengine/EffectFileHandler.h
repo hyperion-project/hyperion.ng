@@ -59,6 +59,13 @@ public:
 	///
 	QString deleteEffect(const QString& effectName);
 
+	///
+	/// @brief Check, if a script belongs to one of the available effects or effect schemas
+	/// @param script  The script's path
+	/// @return True, if the script is known
+	///
+	bool isKnownScript(const QString& script) const;
+
 public slots:
 	///
 	/// @brief Handle settings update from Hyperion Settingsmanager emit
@@ -74,6 +81,16 @@ signals:
 	void effectListChanged();
 
 private:
+	///
+	/// @brief Check, if a file name has the suffix of a supported image format
+	///
+	static bool isImageFileName(const QString& fileName);
+
+	///
+	/// @brief Check, if a file is an internal effect file or located in one of the configured effect paths
+	///
+	bool isInEffectPath(const QString& file) const;
+
 	///
 	/// @brief refresh available schemas and effects
 	///
@@ -112,7 +129,7 @@ private:
 	///
 	/// @brief Remove the unused imageSource key (url/file) from the effect args
 	///
-	void cleanImageSource(const QJsonObject& message, QJsonObject& effectJson) const;
+	void cleanImageSource(QJsonObject& effectJson) const;
 
 	///
 	/// @brief Remove effect configuration and associated image files

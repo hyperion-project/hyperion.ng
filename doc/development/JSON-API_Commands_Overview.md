@@ -52,8 +52,8 @@ _http/s Support_
 | config         | restoreconfig           | Admin         | No           | No                | Yes            |
 | config         | setconfig               | Admin         | No           | No                | Yes            |
 | correction     |                         | Yes           | Single       | Yes               | Yes            |
-| create-effect  |                         | Yes           | No           | No                | Yes            |
-| delete-effect  |                         | Yes           | No           | No                | Yes            |
+| create-effect  |                         | Admin         | No           | No                | Yes            |
+| delete-effect  |                         | Admin         | No           | No                | Yes            |
 | effect         |                         | Yes           | Multi        | Yes               | Yes            |
 | image          |                         | Yes           | Multi        | Yes               | Yes            |
 | inputsource    | discover                | Yes           | No           | No                | Yes            |

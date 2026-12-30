@@ -34,7 +34,9 @@
 #include <utils/KelvinToRgb.h>
 #include <utils/Process.h>
 #include <utils/JsonUtils.h>
+#if defined(ENABLE_EFFECTENGINE)
 #include <effectengine/EffectFileHandler.h>
+#endif
 
 // ledmapping int <> string transform methods
 #include <hyperion/ImageProcessor.h>
@@ -727,6 +729,13 @@ void JsonAPI::handleEffectCommand(const QJsonObject &message, const JsonApiComma
 #if !defined(ENABLE_EFFECTENGINE)
 	sendErrorReply("Effects are not supported by this installation!", cmd);
 #else
+	const QString script = message["pythonScript"].toString();
+	if (!script.isEmpty() && !EffectFileHandler::getInstance()->isKnownScript(script))
+	{
+		sendErrorReply("Unknown effect script: " + script, cmd);
+		return;
+	}
+
 	emit forwardJsonMessage(message, _currInstanceIndex);
 
 	EffectCmdData dat;

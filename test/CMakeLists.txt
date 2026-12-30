@@ -27,6 +27,11 @@ link_to_hyperion(test_ImageRgb hyperion-utils)
 add_executable(test_imageresampler TestImageResampler.cpp)
 target_link_libraries(test_imageresampler hyperion-utils)
 
+if(ENABLE_EFFECTENGINE)
+	add_executable(test_effectfilehandler TestEffectFileHandler.cpp)
+	target_link_libraries(test_effectfilehandler effectengine)
+endif()
+
 add_executable(test_rgbtorgbw TestRgbToRgbw.cpp)
 target_link_libraries(test_rgbtorgbw hyperion-utils)
 

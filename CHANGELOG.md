@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - EffectModule - Reference Counting (Use-After-Free) bugs (#2010) - _Thanks to @wr-web_
   - EffectEngine - Follow-up Python C-API null-pointer and stability fixes (#2011)
   - EffectFileHandler - Path traversal vulnerability when saving user-defined effects (#2011)
+  - Effects - Effects can be created and deleted without the admin; only scripts of known effects are executed - _Thanks to @Ionavel for reporting and fixing, thanks to @deus-rex-sec to reporting the same _
+  - Effects - Effect with uploaded images failed to access the file - _Thanks to @Ionavel for reporting_
   - Effect scripts: Minor stability and style fixes in `pacman.py`, `traces.py`, `trails.py`(#2011)
   - WebUI - Return a valid Content-Type for static assets to prevent module loading failures. Handle OS without Mime-Type database.
   - WebUI - Explain why a password change is blocked, including authorization failures and the need to change the default password before using the API

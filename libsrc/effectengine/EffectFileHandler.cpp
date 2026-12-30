@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QMap>
 #include <QByteArray>
+#include <QImageReader>
 #include <QString>
 
 #include <utils/MemoryTracker.h>
@@ -64,6 +65,30 @@ void EffectFileHandler::handleSettingsUpdate(settings::type type, const QJsonDoc
 	}
 }
 
+bool EffectFileHandler::isImageFileName(const QString& fileName)
+{
+	return QImageReader::supportedImageFormats().contains(QFileInfo(fileName).suffix().toLower().toUtf8());
+}
+
+bool EffectFileHandler::isKnownScript(const QString& script) const
+{
+	return std::any_of(_effectSchemas.cbegin(), _effectSchemas.cend(), [&script](const EffectSchema& schema) { return schema.pyFile == script; }) ||
+		   std::any_of(_availableEffects.cbegin(), _availableEffects.cend(), [&script](const EffectDefinition& effect) { return effect.script == script; });
+}
+
+bool EffectFileHandler::isInEffectPath(const QString& file) const
+{
+	const QString cleanFile = QDir::cleanPath(QFileInfo(file).absoluteFilePath());
+	if (cleanFile.startsWith(":/effects/"))
+		return true;
+
+	const QJsonArray paths = _effectConfig["paths"].toArray();
+	return std::any_of(paths.cbegin(), paths.cend(), [this, &cleanFile](const QJsonValue& path) {
+		const QDir effectsDir(path.toString().replace("$ROOT", _rootPath));
+		return cleanFile.startsWith(QDir::cleanPath(effectsDir.absolutePath()) + '/');
+	});
+}
+
 QString EffectFileHandler::deleteEffect(const QString& effectName)
 {
 	const auto& effectsDefinition = getEffects();
@@ -91,8 +116,10 @@ QString EffectFileHandler::removeEffectFiles(const EffectDefinition& effect, con
 
 	if ((effect.script == ":/effects/gif.py") && !effect.args.value("file").toString("").isEmpty())
 	{
+		// Only remove images stored next to the effect, "file" is provided by the API client
 		QFileInfo effectImageFile(effect.args.value("file").toString());
-		if (effectImageFile.exists())
+		if (effectImageFile.exists() && isImageFileName(effectImageFile.fileName()) &&
+			effectImageFile.canonicalPath() == effectConfigurationFile.canonicalPath())
 		{
 			QFile::remove(effectImageFile.absoluteFilePath());
 		}
@@ -176,7 +203,7 @@ QString EffectFileHandler::resolveEffectFilePath(const QJsonObject& message, con
 	if (!imgResult.isEmpty())
 		return imgResult;
 
-	cleanImageSource(message, effectJson);
+	cleanImageSource(effectJson);
 
 	if (!JsonUtils::write(newFileName.absoluteFilePath(), effectJson, _log))
 		return "Error while saving effect, please check the Hyperion Log";
@@ -194,6 +221,9 @@ QString EffectFileHandler::saveEffectImage(const QJsonObject& message, const QJs
 	if (requestedFile.contains('/') || requestedFile.contains('\\') || requestedFile.contains(".."))
 		return QString("Invalid image file path '%1'.").arg(requestedFile);
 
+	if (!isImageFileName(requestedFile))
+		return QString("'%1' is not a supported image file format.").arg(requestedFile);
+
 	const QDir effectsDir(effectArray[0].toString().replace("$ROOT", _rootPath));
 	const QString effectsDirAbs = QDir::cleanPath(effectsDir.absolutePath());
 	const QString imageFilePath = QDir::cleanPath(effectsDir.absoluteFilePath(requestedFile));
@@ -208,14 +238,15 @@ QString EffectFileHandler::saveEffectImage(const QJsonObject& message, const QJs
 	return "";
 }
 
-void EffectFileHandler::cleanImageSource(const QJsonObject& message, QJsonObject& effectJson) const
+void EffectFileHandler::cleanImageSource(QJsonObject& effectJson) const
 {
-	const QString imageSource = message["args"].toObject().value("imageSource").toString("");
-	qCDebug(effect) << "Image source:" << imageSource;
+	const QString imageSource = effectJson["args"].toObject().value("imageSource").toString("");
 	if (imageSource != "url" && imageSource != "file")
+	{
 		return;
+	}
 
-	QJsonObject args = message["args"].toObject();
+	QJsonObject args = effectJson["args"].toObject();
 	args.remove(imageSource == "url" ? "file" : "url");
 	effectJson["args"] = args;
 }
@@ -345,14 +376,11 @@ bool EffectFileHandler::loadEffectDefinition(const QString& path, const QString&
 		return false;
 	}
 
-	QFile fileInfo(scriptName);
-	if (!fileInfo.exists())
+	effectDefinition.script = QDir::isAbsolutePath(scriptName) ? scriptName : path + scriptName;
+	if (!isInEffectPath(effectDefinition.script))
 	{
-		effectDefinition.script = path + scriptName;
-	}
-	else
-	{
-		effectDefinition.script = scriptName;
+		Error(_log, "Python script '%s' in effect '%s' is not located in an effect path", QSTRING_CSTR(scriptName), QSTRING_CSTR(fileName));
+		return false;
 	}
 
 	effectDefinition.args = config["args"].toObject();

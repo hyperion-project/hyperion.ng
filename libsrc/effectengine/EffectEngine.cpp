@@ -214,6 +214,14 @@ int EffectEngine::runEffect(const QString &effectName, const QJsonObject &args, 
 		Info( _log, "Run effect \"%s\" on channel %d", QSTRING_CSTR(effectName), priority);
 		return runEffectScript(effectDefinition->script, effectName, (args.isEmpty() ? effectDefinition->args : args), priority, timeout, origin, effectDefinition->smoothCfg);
 	}
+
+	auto fh = _effectFileHandlerWeak.toStrongRef();
+	if (fh.isNull() || !fh->isKnownScript(pythonScript))
+	{
+		Error(_log, "Script \"%s\" does not belong to a known effect", QSTRING_CSTR(pythonScript));
+		return -1;
+	}
+
 	Info( _log, "Run effect \"%s\" on channel %d", QSTRING_CSTR(effectName), priority);
 	return runEffectScript(pythonScript, effectName, args, priority, timeout, origin, smoothCfg, imageData);
 }
