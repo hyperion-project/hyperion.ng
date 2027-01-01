@@ -8,6 +8,7 @@
 #include <QUrlQuery>
 #include <QList>
 #include <QPair>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QResource>
@@ -195,22 +196,75 @@ void StaticFileServing::onRequestNeedsReply (QtHttpRequest * request, QtHttpRepl
 			}
 		}
 
-		QFileInfo info(_baseUrl % "/" % path);
-		if ( path == "/" || path.isEmpty()  )
+		// Reject backslashes explicitly to avoid path-separator ambiguity across platforms
+		if (path.contains(QLatin1Char('\\')))
 		{
-			path = "index.html";
+			printErrorToReply(reply, QtHttpReply::StatusCode::Forbidden, "Requested file: " % path);
+			return;
 		}
-		else if (info.isDir() && path.endsWith("/") )
+
+		// Resolve a path inside the document root, blocking ".." traversal and symlink escapes.
+		// Qt resource roots (:/...) cannot contain OS symlinks, so lexical cleanPath suffices there.
+		const bool isResourceRoot = _baseUrl.startsWith(QLatin1String(":/"));
+		auto resolveContainedPath = [&](const QString& relPath) -> QString
 		{
-			path += "index.html";
+			const QString cleanRel = relPath.startsWith(QLatin1Char('/')) ? relPath.mid(1) : relPath;
+
+			if (isResourceRoot)
+			{
+				const QString root = QDir::cleanPath(_baseUrl);
+				const QString rootPrefix = root.endsWith(QLatin1Char('/')) ? root : (root + QLatin1Char('/'));
+				const QString candidate = QDir::cleanPath(rootPrefix % cleanRel);
+				if (candidate == root || candidate.startsWith(rootPrefix))
+				{
+					return candidate;
+				}
+				return {};
+			}
+
+			const QString root = QFileInfo(_baseUrl).canonicalFilePath();
+			if (root.isEmpty())
+			{
+				return {};
+			}
+			const QString rootPrefix = root.endsWith(QLatin1Char('/')) ? root : (root + QLatin1Char('/'));
+			const QString candidate = QFileInfo(rootPrefix % cleanRel).canonicalFilePath();
+			if (candidate.isEmpty())
+			{
+				return {};
+			}
+
+			if (candidate == root || candidate.startsWith(rootPrefix))
+			{
+				return candidate;
+			}
+			return {};
+		};
+
+		QString resolvedPath = resolveContainedPath(path);
+		if (resolvedPath.isEmpty())
+		{
+			printErrorToReply(reply, QtHttpReply::StatusCode::NotFound, "Requested file: " % path);
+			return;
 		}
-		else if (info.isDir() && ! path.endsWith("/") )
+
+		QFileInfo info(resolvedPath);
+		if (info.isDir())
 		{
-			path += "/index.html";
+			const QString indexRel = (path.isEmpty() || path == QLatin1String("/"))
+				? QStringLiteral("index.html")
+				: (path.endsWith(QLatin1Char('/')) ? path % QStringLiteral("index.html") : path % QStringLiteral("/index.html"));
+
+			resolvedPath = resolveContainedPath(indexRel);
+			if (resolvedPath.isEmpty())
+			{
+				printErrorToReply(reply, QtHttpReply::StatusCode::NotFound, "Requested file: " % path);
+				return;
+			}
 		}
 
 		// get static files
-		QFile file(_baseUrl % "/" % path);
+		QFile file(resolvedPath);
 		if (file.exists())
 		{
 			if (file.open(QFile::ReadOnly))
