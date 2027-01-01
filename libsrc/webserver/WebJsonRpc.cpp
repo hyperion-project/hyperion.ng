@@ -18,11 +18,9 @@ WebJsonRpc::WebJsonRpc(QtHttpClientWrapper* wrapper, const QtHttpRequest* reques
 	, _log(Logger::getInstance("HTTPJSONRPC"))
 {
 	TRACK_SCOPE();
-	const QString client = request->getClientInfo().clientAddress.toString();
-	_jsonAPI = MAKE_TRACKED_SHARED(JsonAPI, client, _log, localConnection, true);
+	_peerAddress = request->getClientInfo().clientAddress.toString();
+	_jsonAPI = MAKE_TRACKED_SHARED(JsonAPI, _peerAddress, _log, localConnection, true);
 	connect(_jsonAPI.get(), &JsonAPI::callbackReady, this, &WebJsonRpc::sendOkCallbackMessage);
-
-	connect(_jsonAPI.get(), &JsonAPI::isForbidden, this, &WebJsonRpc::onForbidden);
 	connect(_jsonAPI->getCallBack().get(), &JsonCallbacks::callbackReady, this, &WebJsonRpc::sendOkCallbackMessage);
 
 	_jsonAPI->initialize();
@@ -41,25 +39,9 @@ void WebJsonRpc::handleMessage(const QtHttpRequest* request)
 		QByteArray header = request->getHeader("Authorization");
 		QByteArray data = request->getRawData();
 		_unlocked = true;
-		qCDebug(comm_webjsonrpc_receive) << "WebJsonRpc message received:" << data << ", plus header:" << header;
+		qCDebug(comm_webjsonrpc_receive) << "[" << _peerAddress << "] message received:" << data << ", plus header:" << header;
 		_jsonAPI->handleMessage(data,header);
 	}
-}
-
-void WebJsonRpc::onForbidden()
-{
-	qCDebug(comm_webjsonrpc_track) << "WebJsonRpc connection is forbidden, closing connection";
-
-	QJsonObject response;
-	response["success"] = false;
-	response["error"] = "password change required";
-	response["errorData"] = QJsonArray{QJsonObject({{"description", "Default password must be changed before accessing the API"}})};
-
-	_unlocked = true; // unlock to allow sending the response
-	sendCallbackMessage(response, QtHttpReply::StatusCode::Forbidden);
-
-	_httpClientHandler->closeConnection();
-	_stopHandle = true; 
 }
 
 void WebJsonRpc::sendOkCallbackMessage(QJsonObject obj)
@@ -78,6 +60,6 @@ void WebJsonRpc::sendCallbackMessage(QJsonObject obj, QtHttpReply::StatusCode co
 	reply.addHeader ("Content-Type", "application/json");
 	QByteArray data = QJsonDocument(obj).toJson();
 	reply.appendRawData (data);
-	qCDebug(comm_webjsonrpc_send) << "WebJsonRpc send message [" << code << "]:" << obj;
+	qCDebug(comm_webjsonrpc_send) << "[" << _peerAddress << "] Send message [" << code << "]:" << obj;
 	_httpClientHandler->sendToClientWithReply(&reply);
 }

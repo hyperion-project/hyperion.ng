@@ -1657,6 +1657,14 @@ void JsonAPI::handleLogin(const QJsonObject &message, const JsonApiCommand& cmd)
 	const QString &password = message["password"].toString().trimmed();
 	if (password.size() >= MIN_PASSWORD_LENGTH)
 	{
+		// The default password is publicly known, do not accept it from clients of other networks
+		if (auto auth = _authManagerWeak.toStrongRef(); !API::islocalConnection() && (!auth || auth->isDefaultUserPassword()))
+		{
+			Warning(_log, "Login from non local network rejected, as the default Hyperion password is set!");
+			sendErrorReply("Password change required", {"Default password must be changed before accessing the API"}, cmd);
+			return;
+		}
+
 		QString userTokenRep;
 		if (API::isUserAuthorized(password) && API::getUserToken(userTokenRep))
 		{

@@ -8,6 +8,8 @@
 #include <QSharedPointer>
 #include <QLoggingCategory>
 
+#include "QtHttpReply.h"
+
 Q_DECLARE_LOGGING_CATEGORY(comm_http_client_track);
 
 class QTcpSocket;
@@ -44,7 +46,7 @@ public:
 	///
 	/// @brief close a connection with FORBIDDEN header (used from JsonAPI over HTTP)
 	///
-	void closeConnection();
+	void closeConnection(QtHttpReply::StatusCode code);
 
 	void closeWebSocketConnection();
 

@@ -360,10 +360,6 @@ protected:
 	QWeakPointer<Hyperion> _hyperionWeak;
 
 signals:
-	///
-	/// @brief The API might decide to block connections for security reasons, this signal should trigger closing the connection
-	///
-	void isForbidden();
 
 	///
 	/// @brief Emits whenever a new Token request is pending. This signal is just active when ADMIN ACCESS has been granted

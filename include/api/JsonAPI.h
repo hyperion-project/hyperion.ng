@@ -431,7 +431,7 @@ private:
 	static QString findCommand (const QString& jsonS);
 	static int findTan (const QString& jsonString);
 
-	// true if further callbacks are forbidden (http)
+	// true if further callbacks are not supported (http/https)
 	bool _noListener;
 
 	/// The peer address of the client

@@ -410,14 +410,14 @@ QtHttpClientWrapper::ParsingStatus QtHttpClientWrapper::sendReplyToClient (QtHtt
 	return AwaitingRequest;
 }
 
-void QtHttpClientWrapper::closeConnection()
+void QtHttpClientWrapper::closeConnection(QtHttpReply::StatusCode code)
 {
 	qCDebug(comm_http_client_track) << "Closing connection for client:" << this->getGuid();
 	// probably filter for request to follow http spec
 	if(m_currentRequest != Q_NULLPTR)
 	{
 		QtHttpReply reply(m_serverHandle);
-		reply.setStatusCode(QtHttpReply::StatusCode::Forbidden);
+		reply.setStatusCode(code);
 
 		connect (&reply, &QtHttpReply::requestSendHeaders, this, &QtHttpClientWrapper::onReplySendHeadersRequested, Qt::UniqueConnection);
 		connect (&reply, &QtHttpReply::requestSendData, this, &QtHttpClientWrapper::onReplySendDataRequested, Qt::UniqueConnection);

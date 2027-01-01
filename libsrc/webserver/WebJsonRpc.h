@@ -29,12 +29,13 @@ private:
 	QSharedPointer<Logger> _log;
 	QSharedPointer<JsonAPI> _jsonAPI;
 
+	QString _peerAddress;
+
 	bool _stopHandle = false;
 	bool _unlocked = false;
 
 private slots:
 	void sendOkCallbackMessage(QJsonObject obj);
-	void onForbidden();
 
 private:
 	void sendCallbackMessage(QJsonObject obj, QtHttpReply::StatusCode code);

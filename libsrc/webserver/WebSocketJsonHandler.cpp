@@ -29,16 +29,6 @@ WebSocketJsonHandler::WebSocketJsonHandler(QWebSocket* websocket, QObject* paren
 		localConnection = origin->isLocalAddress(_websocket->peerAddress(), _websocket->localAddress());
 	}
 
-	if (!localConnection && AuthManager::getInstance() && AuthManager::getInstance()->isDefaultUserPassword())
-	{
-		Warning(_log, "Non local network WebSocket connect attempt from %s initiated via %s identified, but default Hyperion password is set! - Reject connection.", QSTRING_CSTR(_peerAddress), QSTRING_CSTR(_origin));
-		 _websocket->close(QWebSocketProtocol::CloseCodePolicyViolated, "Remote connections are not allowed to use WebSocket API");
-		return;
-	}
-	{
-		Debug(_log, "WebSocket connection from %s identified as local connection", QSTRING_CSTR(_peerAddress));
-	}
-
 	// JSON processor
 	_jsonAPI = MAKE_TRACKED_SHARED(JsonAPI, _peerAddress, _log, localConnection);
 

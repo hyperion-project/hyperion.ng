@@ -4,22 +4,28 @@
 #include <api/JsonCallbacks.h>
 
 // qt inc
-#include <QTcpSocket>
-#include <QHostAddress>
+Q_LOGGING_CATEGORY(comm_tcpsocket_track, "hyperion.comm.tcpsocket.track");
+Q_LOGGING_CATEGORY(comm_tcpsocket_receive, "hyperion.comm.tcpsocket.receive");
+Q_LOGGING_CATEGORY(comm_tcpsocket_send, "hyperion.comm.tcpsocket.send");
 
-JsonClientConnection::JsonClientConnection(QTcpSocket *socket, bool localConnection)
-	: QObject()
-	, _socket(socket)
-	, _receiveBuffer()
-	, _log(Logger::getInstance("JSONCLIENTCONNECTION"))
+JsonClientConnection::JsonClientConnection(QTcpSocket* socket, bool localConnection)
+    : QObject()
+    , _socket(socket)
+    , _log(Logger::getInstance("JSONCLIENTCONNECTION"))
+    , _receiveBuffer()	
 {
+	TRACK_SCOPE();
 	connect(_socket, &QTcpSocket::disconnected, this, &JsonClientConnection::disconnected);
 	connect(_socket, &QTcpSocket::readyRead, this, &JsonClientConnection::readRequest);
+
+	_peerAddress = getClientAddress().toString();
+
+	qCDebug(comm_tcpsocket_track) << "New JSON TCP-Socket connection from" << _peerAddress;
+
 	// create a new instance of JsonAPI
-	_jsonAPI = new JsonAPI(socket->peerAddress().toString(), _log, localConnection, this);
+	_jsonAPI = MAKE_TRACKED_SHARED(JsonAPI, _peerAddress, _log, localConnection, false);
 	// get the callback messages from JsonAPI and send it to the client
-	connect(_jsonAPI, &JsonAPI::callbackReady, this , &JsonClientConnection::sendMessage);
-	connect(_jsonAPI, &JsonAPI::isForbidden, this , &JsonClientConnection::onForbidden);
+	connect(_jsonAPI.get(), &JsonAPI::callbackReady, this, &JsonClientConnection::sendMessage);
 
 	connect(_jsonAPI->getCallBack().get(), &JsonCallbacks::callbackReady, this, &JsonClientConnection::sendMessage);
 
@@ -28,13 +34,12 @@ JsonClientConnection::JsonClientConnection(QTcpSocket *socket, bool localConnect
 
 JsonClientConnection::~JsonClientConnection()
 {
+	TRACK_SCOPE();	
 	if (_socket)
 	{
 		_socket->disconnectFromHost();
 		_socket->deleteLater();
 	}
-
-	delete _jsonAPI;
 }
 
 void JsonClientConnection::readRequest()
@@ -46,6 +51,7 @@ void JsonClientConnection::readRequest()
 	{
 		// create message string
 		QString message(QByteArray(_receiveBuffer.data(), bytes));
+		qCDebug(comm_tcpsocket_receive) << "[" << _peerAddress << "] TCP-Socket message received:" << message;
 
 		// remove message data from buffer
 		_receiveBuffer = _receiveBuffer.mid(bytes);
@@ -58,20 +64,6 @@ void JsonClientConnection::readRequest()
 	}
 }
 
-void JsonClientConnection::onForbidden()
-{
-	qCDebug(api_msg_reply_error) << "Connection is forbidden, closing connection";
-
-	QJsonObject response;
-	response["success"] = false;
-	response["error"] = "password change required";
-	response["errorData"] = QJsonArray{QJsonObject({{"description", "Default password must be changed before accessing the API"}})};
-
-	sendMessage(response);
-
-	_socket->close();
-}
-
 qint64 JsonClientConnection::sendMessage(QJsonObject message)
 {
 	if (!_socket || (_socket->state() != QAbstractSocket::ConnectedState))
@@ -79,6 +71,7 @@ qint64 JsonClientConnection::sendMessage(QJsonObject message)
 		return 0;
 	}
 
+	qCDebug(comm_tcpsocket_send) << "[" << _peerAddress << "] JSON TCP-Socket send message: " << message;
 	QJsonDocument writer(message);
 	QByteArray data = writer.toJson(QJsonDocument::Compact);
 	data.append('\n');
@@ -88,6 +81,7 @@ qint64 JsonClientConnection::sendMessage(QJsonObject message)
 
 void JsonClientConnection::disconnected()
 {
+	qCDebug(comm_tcpsocket_track) << "JSON TCP-Socket disconnects from" << _peerAddress;
 	emit connectionClosed();
 }
 
