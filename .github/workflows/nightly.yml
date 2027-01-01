@@ -87,12 +87,6 @@ jobs:
           pattern: artifact-*
           merge-multiple: true
 
-      - name: 📑 Read nightly template
-        uses: markpatterson27/markdown-to-output@v1
-        id: nightly_template
-        with:
-          filepath: ./.github/nightly.md
-
       - name: 📦 Upload Nightly builds
         uses: andelf/nightly-release@main
         env:
@@ -101,7 +95,7 @@ jobs:
           tag_name: nightly
           name: 'Nightly build $$'
           prerelease: true
-          body: ${{ steps.nightly_template.outputs.body }}
+          body_path: ./.github/nightly.md
           files: |
             *.deb
             *.tar.gz

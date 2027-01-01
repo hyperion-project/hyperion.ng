@@ -30,6 +30,7 @@ jobs:
   windows:
     name: ${{ matrix.os.description }}
     runs-on: ${{ matrix.os.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -81,11 +82,11 @@ jobs:
       - name: 📥 Install latest CMake and Ninja
         uses: lukka/get-cmake@latest
         with:
-          cmakeVersion: latestrc
+          cmakeVersion: latest
           ninjaVersion: latest
 
       - name: 🛠️ Setup MSVC
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: TheMrMilchmann/setup-msvc-dev@v4
         with:
           arch: ${{ matrix.os.architecture }}
 
