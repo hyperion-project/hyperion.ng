@@ -171,6 +171,13 @@ private:
 	void handleSysInfoCommand(const QJsonObject &message, const JsonApiCommand& cmd);
 
 	///
+	/// @brief Subscribe to updates; the ones restricted by authorization are skipped for other clients
+	/// @param subscriptions  Array of subscriptions, an empty array subscribes to all updates
+	/// @return Names of requested elements not subscribed to
+	///
+	QStringList subscribe(const QJsonArray& subscriptions);
+
+	///
 	/// Handle an incoming JSON Server info message
 	///
 	/// @param message the incoming message

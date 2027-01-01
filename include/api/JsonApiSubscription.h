@@ -6,6 +6,8 @@
 #include <QMap>
 #include <QString>
 
+#include <api/JsonApiAuthorization.h>
+
 
 class Subscription {
 public:
@@ -75,16 +77,19 @@ public:
 
 	JsonApiSubscription()
 		: cmd(Subscription::Unknown),
-		  isAll(false)
+		  isAll(false),
+		  authorization(Authorization::Admin)
 	{}
 
-	JsonApiSubscription(Subscription::Type cmd, bool isAll)
+	JsonApiSubscription(Subscription::Type cmd, bool isAll, Authorization::Type authorization = Authorization::Admin)
 		: cmd(cmd),
-		  isAll(isAll)
+		  isAll(isAll),
+		  authorization(authorization)
 	{}
 
 	Subscription::Type getSubscription() const { return cmd; }
 	bool isPartOfAll() const { return isAll; }
+	Authorization::Type getAuthorization() const { return authorization; }
 
 	QString toString() const {
 		return Subscription::toString(cmd);
@@ -92,6 +97,7 @@ public:
 
 	Subscription::Type cmd;
 	bool isAll;
+	Authorization::Type authorization;
 };
 
 typedef QMap<QString, JsonApiSubscription> SubscriptionLookupMap;
@@ -101,20 +107,21 @@ public:
 
 	static const SubscriptionLookupMap& getSubscriptionLookup() {
 		static const SubscriptionLookupMap subscriptionLookup {
-			{ {"adjustment-update"}, { Subscription::AdjustmentUpdate, true} },
-			{ {"components-update"}, { Subscription::ComponentsUpdate, true} },
-			{ {"effects-update"}, { Subscription::EffectsUpdate, true} },
-			{ {"event-update"}, { Subscription::EventUpdate, true} },
-			{ {"imageToLedMapping-update"}, { Subscription::ImageToLedMappingUpdate, true} },
-			{ {"ledcolors-imagestream-update"}, { Subscription::ImageUpdate, false} },
-			{ {"ledcolors-ledstream-update"}, { Subscription::LedColorsUpdate, false} },
-			{ {"instance-update"}, { Subscription::InstanceUpdate, true} },
-			{ {"leds-update"}, { Subscription::LedsUpdate, true} },
-			{ {"logmsg-update"}, { Subscription::LogMsgUpdate, false} },
-			{ {"priorities-update"}, { Subscription::PrioritiesUpdate, true} },
-			{ {"settings-update"}, { Subscription::SettingsUpdate, true} },
-			{ {"token-update"}, { Subscription::TokenUpdate, true} },
-			{ {"videomode-update"}, { Subscription::VideomodeUpdate, true} }
+			// Lookup                           | Subscription Command                 | All  | Authorization
+			{ {"adjustment-update"},            { Subscription::AdjustmentUpdate,        true,  Authorization::No    } },
+			{ {"components-update"},            { Subscription::ComponentsUpdate,        true,  Authorization::No    } },
+			{ {"effects-update"},               { Subscription::EffectsUpdate,           true,  Authorization::No    } },
+			{ {"event-update"},                 { Subscription::EventUpdate,             true,  Authorization::No    } },
+			{ {"imageToLedMapping-update"},     { Subscription::ImageToLedMappingUpdate, true,  Authorization::No    } },
+			{ {"ledcolors-imagestream-update"}, { Subscription::ImageUpdate,             false, Authorization::No    } },
+			{ {"ledcolors-ledstream-update"},   { Subscription::LedColorsUpdate,         false, Authorization::No    } },
+			{ {"instance-update"},              { Subscription::InstanceUpdate,          true,  Authorization::No    } },
+			{ {"leds-update"},                  { Subscription::LedsUpdate,              true,  Authorization::No    } },
+			{ {"logmsg-update"},                { Subscription::LogMsgUpdate,            false, Authorization::Admin } },
+			{ {"priorities-update"},            { Subscription::PrioritiesUpdate,        true,  Authorization::No    } },
+			{ {"settings-update"},              { Subscription::SettingsUpdate,          true,  Authorization::Admin } },
+			{ {"token-update"},                 { Subscription::TokenUpdate,             true,  Authorization::Admin } },
+			{ {"videomode-update"},             { Subscription::VideomodeUpdate,         true,  Authorization::No    } }
 		};
 		return subscriptionLookup;
 	}

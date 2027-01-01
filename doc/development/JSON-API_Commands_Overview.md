@@ -74,8 +74,8 @@ _http/s Support_
 | leddevice      | discover                | Yes           | No           | No                | Yes            |
 | leddevice      | getProperties           | Yes           | No           | No                | Yes            |
 | leddevice      | identify                | Yes           | No           | No                | Yes            |
-| logging        | start                   | Yes           | No           | No                | Yes            |
-| logging        | stop                    | Yes           | No           | No                | Yes            |
+| logging        | start                   | Admin         | No           | No                | Yes            |
+| logging        | stop                    | Admin         | No           | No                | Yes            |
 | processing     |                         | Yes           | Multi        | Yes               | Yes            |
 | serverinfo     |                         | Yes           | Single       | Yes               | Yes            |
 | serverinfo     | getInfo                 | Yes           | No or Single | Yes               | Yes            |
@@ -110,20 +110,26 @@ _in "all"_
 **Yes** - Updates are subscribed using "all" as the command<br>
 **No** - Subscription is only triggered via JSON-API request
 
-| Subscription Command         | Instance specific | in "all" |
-|:-----------------------------|:------------------|:---------|
-| adjustment-update            | Yes               | Yes      |
-| components-update            | Yes               | Yes      |
-| effects-update               | Yes               | Yes      |
-| event-update                 | No                | Yes      |
-| imageToLedMapping-update     | Yes               | Yes      |
-| instance-update              | Yes               | Yes      |
-| ledcolors-imagestream-update | Yes               | No       |
-| ledcolors-ledstream-update   | Yes               | No       |
-| leds-update                  | Yes               | Yes      |
-| logmsg-update                | No                | No       |
-| priorities-update            | Yes               | Yes      |
-| settings-update              | Yes               | Yes      |
-| token-update                 | No                | Yes      |
-| videomode-update             | No                | Yes      |
+_Authorization (via password or bearer token)_
+
+**No** - No authorization required<br>
+**Yes** - Authorization required, but can be disabled for local network calls<br>
+**Admin**: Authorization is always required
+
+| Subscription Command         | Instance specific | in "all" | Authorization |
+|:-----------------------------|:------------------|:---------|---------------|
+| adjustment-update            | Yes               | Yes      | No            |
+| components-update            | Yes               | Yes      | No            |
+| effects-update               | Yes               | Yes      | No            |
+| event-update                 | No                | Yes      | No            |
+| imageToLedMapping-update     | Yes               | Yes      | No            |
+| instance-update              | Yes               | Yes      | No            |
+| ledcolors-imagestream-update | Yes               | No       | No            |
+| ledcolors-ledstream-update   | Yes               | No       | No            |
+| leds-update                  | Yes               | Yes      | No            |
+| logmsg-update                | No                | No       | Admin         |
+| priorities-update            | Yes               | Yes      | No            |
+| settings-update              | Yes               | Yes      | Admin         |
+| token-update                 | No                | Yes      | Admin         |
+| videomode-update             | No                | Yes      | No            |
 

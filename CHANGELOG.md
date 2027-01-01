@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - SSDPHandler - One SSDP packet with MX 0 ends hyperiond - _Thanks to @Ionavel for reporting and fixing_
   - JSON TCP Socket: Login with the default password from other networks is possible - _Thanks to @Ionavel for reporting_
   - JSON TCP & WebSocket: Connections are not dropped hard any longer for external login attempts with password.
+  - JSON-API: Clients without the admin login might subscribe to too much information - _Thanks to @Ionavel for reporting_ 
   - RGBW - White algorithms "Cold white" and "Neutral white" no longer dim colours without a white part, e.g. pure red was sent with less than half of its brightness
 
 ---

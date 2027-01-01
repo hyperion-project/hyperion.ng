@@ -780,6 +780,40 @@ void JsonAPI::handleSysInfoCommand(const QJsonObject & /*unused*/, const JsonApi
 	sendSuccessDataReply(JsonInfo::getSystemInfo(), cmd);
 }
 
+QStringList JsonAPI::subscribe(const QJsonArray& subscriptions)
+{
+	QJsonArray const requested = subscriptions.isEmpty() ? QJsonArray::fromStringList(_jsonCB->getCommands(false)) : subscriptions;
+	QStringList errorDetails;
+
+	for (const QJsonValue& entry : requested)
+	{
+		QString const name = entry.toString();
+		JsonApiSubscription sub = ApiSubscriptionRegister::getSubscriptionInfo(name);
+
+		if (sub.getSubscription() == Subscription::Unknown)
+		{
+			errorDetails.append(QString("'%1' subscription ignored: invalid subscription").arg(name));
+			continue;
+		}
+
+		if (sub.getAuthorization() == Authorization::Admin && !API::isAdminAuthorized())
+		{
+			errorDetails.append(QString("'%1' subscription denied: admin authorization required").arg(name));
+			continue;
+		}
+
+		if (sub.getAuthorization() == Authorization::Yes && !API::isAuthorized())
+		{
+			errorDetails.append(QString("'%1' subscription denied: authorization required").arg(name));
+			continue;
+		}
+
+		_jsonCB->subscribe(name);
+	}
+
+	return errorDetails;
+}
+
 void JsonAPI::handleServerInfoCommand(const QJsonObject &message, const JsonApiCommand& cmd)
 {
 	QJsonObject info {};
@@ -796,11 +830,7 @@ void JsonAPI::handleServerInfoCommand(const QJsonObject &message, const JsonApiC
 		if (!_noListener && message.contains("subscribe"))
 		{
 			const QJsonArray& subscriptions = message["subscribe"].toArray();
-			QStringList const invaliCommands = _jsonCB->subscribe(subscriptions);
-			if (!invaliCommands.isEmpty())
-			{
-				errorDetails.append("subscribe - Invalid commands provided: " + invaliCommands.join(','));
-			}
+			errorDetails = subscribe(subscriptions);
 		}
 		// END
 	}
@@ -816,19 +846,17 @@ void JsonAPI::handleServerInfoCommand(const QJsonObject &message, const JsonApiC
 		}
 
 		const QJsonArray &subscriptions = subscriptionsValue.toArray();
-		QStringList invaliCommands;
 		if (cmd.subCommand == SubCommand::Subscribe)
 		{
-			invaliCommands = _jsonCB->subscribe(subscriptions);
+			errorDetails = subscribe(subscriptions);
 		}
 		else
 		{
-			invaliCommands = _jsonCB->unsubscribe(subscriptions);
-		}
-
-		if (!invaliCommands.isEmpty())
-		{
-			errorDetails.append("subscriptions - Invalid commands provided: " +  invaliCommands.join(','));
+			const QStringList invaliCommands = _jsonCB->unsubscribe(subscriptions);
+			if (!invaliCommands.isEmpty())
+			{
+				errorDetails.append("subscriptions - Invalid commands provided: " +  invaliCommands.join(','));
+			}
 		}
 	}
 	break;
