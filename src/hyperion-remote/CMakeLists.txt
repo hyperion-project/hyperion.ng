@@ -12,6 +12,7 @@ target_link_libraries(${PROJECT_NAME}
 	PRIVATE
 		commandline
 		hyperion-utils
+		Qt${QT_VERSION_MAJOR}::Network
 		Qt${QT_VERSION_MAJOR}::Widgets
 )
 

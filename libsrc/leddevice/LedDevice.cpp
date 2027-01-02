@@ -13,7 +13,6 @@
 #include <QDateTime>
 #include <QThread>
 
-#include "hyperion/Hyperion.h"
 #include <utils/JsonUtils.h>
 #include <utils/WaitTime.h>
 
