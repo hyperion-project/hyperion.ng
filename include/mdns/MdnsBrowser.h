@@ -2,6 +2,7 @@
 #define MDNS_BROWSER_H
 
 #include <chrono>
+#include <functional>
 
 #include <netutils/MdnsUtils.h>
 
@@ -20,6 +21,7 @@
 #include <QString>
 #include <QMap>
 #include <QJsonArray>
+#include <QPointer>
 #include <QSharedPointer>
 #include <QScopedPointer>
 #include <QLoggingCategory>
@@ -59,6 +61,15 @@ public:
 
 	QMdnsEngine::Service getFirstService(const QByteArray& serviceType, const QString& filter = ".*", std::chrono::milliseconds waitTime = DEFAULT_DISCOVER_TIMEOUT) const;
 	QJsonArray getServicesDiscoveredJson(const QByteArray& serviceType, const QString& filter = ".*", std::chrono::milliseconds waitTime = std::chrono::milliseconds{ 0 }) const;
+
+	/// @brief Asynchronously discover services of type @p serviceType matching @p filter without blocking.
+	/// @p callback is invoked on @p context's thread when results are found or retries are exhausted.
+	/// If @p context is destroyed before completion, discovery is aborted and @p callback is not called.
+	void discoverServicesAsync(const QByteArray& serviceType,
+	                           const QString& filter,
+	                           std::chrono::milliseconds waitTime,
+	                           const QPointer<QObject>& context,
+	                           std::function<void(QJsonArray)> callback) const;
 
 	/// @see MdnsUtils::isMdns
 	static inline bool isMdns(const QString& mdnsName)        { return MdnsUtils::isMdns(mdnsName); }
@@ -122,6 +133,8 @@ private slots:
 	void onHostNameResolved(QString hostname, QHostAddress address) const;
 
 private:
+	QJsonArray queryServicesJson(const QByteArray& serviceType, const QRegularExpression& regEx) const;
+
 	/// The logger instance for mDNS-Service
 	QSharedPointer<Logger> _log;
 

@@ -339,6 +339,105 @@ QJsonObject LedDeviceAtmoOrb::discover(const QJsonObject& params)
 	return devicesDiscovered;
 }
 
+void LedDeviceAtmoOrb::discoverAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_multicastGroup     = params["multiCastGroup"].toString(MULTICAST_GROUP_DEFAULT_ADDRESS);
+	_multiCastGroupPort = static_cast<quint16>(params["multiCastPort"].toInt(MULTICAST_GROUP_DEFAULT_PORT));
+	_services.clear();
+
+	if (open() != 0)
+	{
+		QJsonObject devicesDiscovered;
+		devicesDiscovered.insert("ledDeviceType", _activeDeviceType);
+		devicesDiscovered.insert("devices", QJsonArray{});
+		callback(devicesDiscovered);
+		return;
+	}
+
+	auto* reqContext = new QObject(context.data());
+	auto* timer = new QTimer(reqContext);
+	timer->setSingleShot(true);
+
+	QPointer<LedDeviceAtmoOrb> self(this);
+	auto readDatagrams = [self]() {
+		if (self.isNull() || self->_udpSocket.isNull())
+		{
+			return;
+		}
+		while (self->_udpSocket->hasPendingDatagrams())
+		{
+			QByteArray datagram;
+			datagram.resize(self->_udpSocket->pendingDatagramSize());
+			QHostAddress senderIP;
+			quint16 senderPort;
+			self->_udpSocket->readDatagram(datagram.data(), datagram.size(), &senderIP, &senderPort);
+			if (datagram.size() == 1)
+			{
+				auto const orbId = static_cast<unsigned char>(datagram[0]);
+				if (orbId > 0)
+				{
+					Debug(self->_log, "Orb ID (%d) discovered at [%s]", orbId, QSTRING_CSTR(senderIP.toString()));
+					self->_services.insert(orbId, senderIP);
+				}
+			}
+		}
+	};
+
+	QObject::connect(_udpSocket.get(), &QUdpSocket::readyRead, reqContext, [readDatagrams, timer]() {
+		readDatagrams();
+		timer->start(500);
+	});
+
+	QObject::connect(timer, &QTimer::timeout, reqContext, [self, readDatagrams, context, reqContext, callback = std::move(callback)]() {
+		reqContext->deleteLater();
+		if (self.isNull() || context.isNull())
+		{
+			return;
+		}
+		readDatagrams();
+		self->close();
+
+		QJsonArray deviceList;
+		for (auto i = self->_services.begin(); i != self->_services.end(); ++i)
+		{
+			QJsonObject obj;
+			obj.insert("id", i.key());
+			obj.insert("ip", i.value().toString());
+			QHostInfo hostInfo = QHostInfo::fromName(i.value().toString());
+			if (hostInfo.error() == QHostInfo::NoError)
+			{
+				QString hostname = hostInfo.hostName();
+				if (!QHostInfo::localDomainName().isEmpty())
+				{
+					obj.insert("hostname", hostname.remove("." + QHostInfo::localDomainName()));
+					obj.insert("domain", QHostInfo::localDomainName());
+				}
+				else
+				{
+					auto domainPos = hostname.indexOf('.');
+					obj.insert("hostname", hostname.left(domainPos));
+					obj.insert("domain", hostname.mid(domainPos + 1));
+				}
+			}
+			deviceList << obj;
+		}
+
+		QJsonObject devicesDiscovered;
+		devicesDiscovered.insert("ledDeviceType", self->_activeDeviceType);
+		devicesDiscovered.insert("devices", deviceList);
+		callback(devicesDiscovered);
+	});
+
+	Debug(_log, "Send async discovery requests to all AtmoOrbs listening to %s:%d", QSTRING_CSTR(_multicastGroup), _multiCastGroupPort);
+	setColor(0, ColorRgb::BLACK, 8);
+	timer->start(DEFAULT_DISCOVERY_TIMEOUT);
+}
+
 void LedDeviceAtmoOrb::identify(const QJsonObject& params)
 {
 	int orbId = 0;

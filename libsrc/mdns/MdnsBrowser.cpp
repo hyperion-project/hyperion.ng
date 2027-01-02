@@ -9,6 +9,9 @@
 #include <QHostAddress>
 #include <QHostInfo>
 #include <QRegularExpression>
+#include <QThread>
+#include <QTimer>
+#include <memory>
 
 // Utility includes
 #include <HyperionConfig.h>
@@ -382,6 +385,210 @@ QMdnsEngine::Service MdnsBrowser::getFirstService(const QByteArray& serviceType,
 /// @return A @c QJsonArray of matching service descriptors.  Returns an empty
 ///         array when the cache is null, the @p filter regex is invalid, or no
 ///         matching services are found within the retry budget.
+QJsonArray MdnsBrowser::queryServicesJson(const QByteArray& serviceType, const QRegularExpression& regEx) const
+{
+	QJsonArray result;
+	QList<QMdnsEngine::Record> ptrRecords;
+
+	if (!_cache.isNull() && _cache->lookupRecords(serviceType, QMdnsEngine::PTR, ptrRecords))
+	{
+		for (const auto& ptrRecord : std::as_const(ptrRecords))
+		{
+			QByteArray const serviceName = ptrRecord.target();
+			// Apply the name filter before doing any further record lookups.
+			if (regEx.match(serviceName.constData()).hasMatch())
+			{
+				// Resolve the SRV record to get the host name and port.
+				QMdnsEngine::Record srvRecord;
+				if (!_cache->lookupRecord(serviceName, QMdnsEngine::SRV, srvRecord))
+				{
+					// A PTR record without a corresponding SRV record is incomplete — skip it.
+					qCWarning(mdns_browser) << "No SRV record for:" << serviceName << "found, skip entry";
+				}
+				else
+				{
+					QJsonObject obj;
+					QString const domain = "local.";
+
+					obj.insert("id", serviceName.constData());
+
+					// Strip the trailing dot that mDNS appends to fully-qualified names.
+					QString service = serviceName;
+					service.chop(1);
+					obj.insert("service", service);
+					obj.insert("type", serviceType.constData());
+
+					// Extract the human-readable service label by removing the
+					// service-type suffix from the full service name.
+					QString name;
+					if (serviceName.endsWith("." + serviceType))
+					{
+						name = serviceName.left(serviceName.length() - serviceType.length() - 1);
+						obj.insert("name", QString(name));
+					}
+
+					QByteArray hostName = srvRecord.target();
+					//Remove trailing dot
+					hostName.chop(1);
+
+					obj.insert("hostname", QString(hostName));
+					obj.insert("domain", domain);
+
+					// Tag records where the service is provided by this host so
+					// the UI can highlight local instances.
+					QByteArray localHostname = QHostInfo::localHostName().toUtf8();
+					localHostname = localHostname.replace('.', '-');
+
+					bool isSameHost {false};
+					if ( name == localHostname )
+					{
+						isSameHost = true;
+					}
+					obj.insert("sameHost", isSameHost);
+
+					quint16 const port = srvRecord.port();
+					obj.insert("port", port);
+
+					// Append TXT record attributes when available (e.g. version info).
+					QMdnsEngine::Record txtRecord;
+					if (_cache->lookupRecord(serviceName, QMdnsEngine::TXT, txtRecord))
+					{
+						QMap<QByteArray, QByteArray> const txtAttributes = txtRecord.attributes();
+
+						QVariantMap txtMap;
+						QMapIterator iterator(txtAttributes);
+						while (iterator.hasNext()) {
+							iterator.next();
+							txtMap.insert(iterator.key(), iterator.value());
+						}
+						obj.insert("txt", QJsonObject::fromVariantMap(txtMap));
+					}
+					result << obj;
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+void MdnsBrowser::discoverServicesAsync(const QByteArray& serviceType,
+                                        const QString& filter,
+                                        const std::chrono::milliseconds waitTime,
+                                        const QPointer<QObject>& context,
+                                        std::function<void(QJsonArray)> callback) const
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	if (QThread::currentThread() != thread())
+	{
+		QMetaObject::invokeMethod(const_cast<MdnsBrowser*>(this),
+			[this, serviceType, filter, waitTime, context, callback = std::move(callback)]() mutable {
+				discoverServicesAsync(serviceType, filter, waitTime, context, std::move(callback));
+			}, Qt::QueuedConnection);
+		return;
+	}
+
+	auto deliver = [context, callback = std::move(callback)](QJsonArray result) mutable {
+		if (context.isNull())
+		{
+			return;
+		}
+		QMetaObject::invokeMethod(context.data(),
+			[context, callback = std::move(callback), result = std::move(result)]() mutable {
+				if (!context.isNull())
+				{
+					callback(std::move(result));
+				}
+			}, Qt::QueuedConnection);
+	};
+
+	qCDebug(mdns_browser) << "Async discover services of type:" << serviceType << ", matching name:" << filter;
+
+	if (_cache.isNull())
+	{
+		deliver({});
+		return;
+	}
+
+	QRegularExpression const regEx(filter);
+	if (!regEx.isValid())
+	{
+		QString const errorString = regEx.errorString();
+		qsizetype const errorOffset = regEx.patternErrorOffset();
+		qCWarning(mdns_browser) << "Filtering regular expression:" << filter << "error:" << errorOffset << ":" << errorString;
+		deliver({});
+		return;
+	}
+
+	QJsonArray result = queryServicesJson(serviceType, regEx);
+	if (!result.isEmpty() || waitTime <= std::chrono::milliseconds{ 0 })
+	{
+		if (!result.isEmpty())
+		{
+			qCDebug(mdns_browser).noquote() << "result:" << JsonUtils::toCompact(result);
+		}
+		else
+		{
+			qCWarning(mdns_browser) << "No service of type:" << serviceType << "found";
+		}
+		deliver(std::move(result));
+		return;
+	}
+
+	// Retry asynchronously on MdnsBrowser's thread without a nested event loop.
+	struct RetryState
+	{
+		int retriesLeft = 3;
+		QPointer<QTimer> timer;
+		std::function<void(QJsonArray)> deliver;
+	};
+
+	auto state = std::make_shared<RetryState>();
+	state->deliver = std::move(deliver);
+	QTimer* timer = new QTimer(const_cast<MdnsBrowser*>(this));
+	timer->setSingleShot(false);
+	timer->setInterval(waitTime);
+	state->timer = timer;
+
+	QObject::connect(timer, &QTimer::timeout, this, [this, state, context, serviceType, regEx]() {
+		if (context.isNull())
+		{
+			if (!state->timer.isNull())
+			{
+				state->timer->stop();
+				state->timer->deleteLater();
+			}
+			return;
+		}
+
+		QJsonArray result = queryServicesJson(serviceType, regEx);
+		--state->retriesLeft;
+		if (!result.isEmpty() || state->retriesLeft < 0)
+		{
+			if (!state->timer.isNull())
+			{
+				state->timer->stop();
+				state->timer->deleteLater();
+			}
+			if (!result.isEmpty())
+			{
+				qCDebug(mdns_browser).noquote() << "result:" << JsonUtils::toCompact(result);
+			}
+			else
+			{
+				qCWarning(mdns_browser) << "No service of type:" << serviceType << "found";
+			}
+			state->deliver(std::move(result));
+		}
+	});
+
+	timer->start();
+}
+
 QJsonArray MdnsBrowser::getServicesDiscoveredJson(const QByteArray& serviceType, const QString& filter, const std::chrono::milliseconds waitTime) const
 {
 	qCDebug(mdns_browser) << "Get services of type:" << serviceType << ", matching name:" << filter;
@@ -404,90 +611,11 @@ QJsonArray MdnsBrowser::getServicesDiscoveredJson(const QByteArray& serviceType,
 	}
 	else
 	{
-		QList<QMdnsEngine::Record> ptrRecords;
-
 		// Retry loop: wait for the cache to be populated if no records are found yet.
 		int retries = 3;
 		do
 		{
-			if (!_cache.isNull() && _cache->lookupRecords(serviceType, QMdnsEngine::PTR, ptrRecords))
-			{
-				for (const auto& ptrRecord : std::as_const(ptrRecords))
-				{
-					QByteArray const serviceName = ptrRecord.target();
-					// Apply the name filter before doing any further record lookups.
-					if (regEx.match(serviceName.constData()).hasMatch())
-					{
-						// Resolve the SRV record to get the host name and port.
-						QMdnsEngine::Record srvRecord;
-						if (!_cache->lookupRecord(serviceName, QMdnsEngine::SRV, srvRecord))
-						{
-							// A PTR record without a corresponding SRV record is incomplete — skip it.
-							qCWarning(mdns_browser) << "No SRV record for:" << serviceName << "found, skip entry";
-						}
-						else
-						{
-							QJsonObject obj;
-							QString const domain = "local.";
-
-							obj.insert("id", serviceName.constData());
-
-							// Strip the trailing dot that mDNS appends to fully-qualified names.
-							QString service = serviceName;
-							service.chop(1);
-							obj.insert("service", service);
-							obj.insert("type", serviceType.constData());
-
-							// Extract the human-readable service label by removing the
-							// service-type suffix from the full service name.
-							QString name;
-							if (serviceName.endsWith("." + serviceType))
-							{
-								name = serviceName.left(serviceName.length() - serviceType.length() - 1);
-								obj.insert("name", QString(name));
-							}
-
-							QByteArray hostName = srvRecord.target();
-							//Remove trailing dot
-							hostName.chop(1);
-
-							obj.insert("hostname", QString(hostName));
-							obj.insert("domain", domain);
-
-							// Tag records where the service is provided by this host so
-							// the UI can highlight local instances.
-							QByteArray localHostname = QHostInfo::localHostName().toUtf8();
-							localHostname = localHostname.replace('.', '-');
-
-							bool isSameHost {false};
-							if ( name == localHostname )
-							{
-								isSameHost = true;
-							}
-							obj.insert("sameHost", isSameHost);
-
-							quint16 const port = srvRecord.port();
-							obj.insert("port", port);
-
-							// Append TXT record attributes when available (e.g. version info).
-							QMdnsEngine::Record txtRecord;
-							if (_cache->lookupRecord(serviceName, QMdnsEngine::TXT, txtRecord))
-							{
-								QMap<QByteArray, QByteArray> const txtAttributes = txtRecord.attributes();
-
-								QVariantMap txtMap;
-								QMapIterator iterator(txtAttributes);
-								while (iterator.hasNext()) {
-									iterator.next();
-									txtMap.insert(iterator.key(), iterator.value());
-								}
-								obj.insert("txt", QJsonObject::fromVariantMap(txtMap));
-							}
-							result << obj;
-						}
-					}
-				}
-			}
+			result = queryServicesJson(serviceType, regEx);
 
 			// Back off and retry when the cache has not delivered any results yet.
 			if ( result.isEmpty())

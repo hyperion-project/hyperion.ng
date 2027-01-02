@@ -50,6 +50,14 @@ public:
 
 	void closeWebSocketConnection();
 
+	/// @brief Mark that an API command is running for this connection.
+	/// Commands may run a nested event loop, i.e. the client can disconnect before the command returned.
+	void beginCommand();
+	void endCommand();
+
+	/// @brief Delete this object (and its socket), but not while a command is running.
+	void deleteWhenIdle();
+
 	bool isWebSocketConnectionOpen() const
 	{
 		return !m_websocketClient.isNull();
@@ -85,6 +93,8 @@ private:
 	QtHttpRequest *   m_currentRequest;
 	QtHttpServer  *   m_serverHandle;
 	const bool        m_localConnection;
+	int               m_runningCommands = 0;
+	bool              m_isDeleteRequested = false;
 	QByteArray        m_fragment;
 	QSharedPointer<WebSocketJsonHandler> m_websocketClient;
 	QSharedPointer<WebJsonRpc> m_webJsonRpc;

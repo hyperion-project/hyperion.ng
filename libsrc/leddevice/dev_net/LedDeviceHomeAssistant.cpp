@@ -240,6 +240,51 @@ QJsonObject LedDeviceHomeAssistant::discover(const QJsonObject& /*params*/)
 	return devicesDiscovered;
 }
 
+void LedDeviceHomeAssistant::discoverAsync(const QJsonObject& /*params*/, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	QPointer<LedDeviceHomeAssistant> self(this);
+	QString const activeDeviceType = _activeDeviceType;
+#ifdef ENABLE_MDNS
+	MdnsBrowser::getInstance()->discoverServicesAsync(
+		MdnsServiceRegister::getServiceType(activeDeviceType),
+		MdnsServiceRegister::getServiceNameFilter(activeDeviceType),
+		DEFAULT_DISCOVER_TIMEOUT,
+		context,
+		[self, activeDeviceType, context, callback = std::move(callback)](QJsonArray deviceList) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject devicesDiscovered;
+			devicesDiscovered.insert("ledDeviceType", activeDeviceType);
+			devicesDiscovered.insert("discoveryMethod", QStringLiteral("mDNS"));
+			devicesDiscovered.insert("devices", deviceList);
+			callback(devicesDiscovered);
+		});
+#else
+	auto ssdp = QSharedPointer<SSDPDiscover>::create();
+	ssdp->skipDuplicateKeys(true);
+	ssdp->setSearchFilter(SSDP_FILTER, SSDP_FILTER_HEADER);
+	ssdp->discoverServicesAsync(SSDP_ID, "LOCATION", context,
+		[self, ssdp, activeDeviceType, context, callback = std::move(callback)](QJsonArray deviceList) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject devicesDiscovered;
+			devicesDiscovered.insert("ledDeviceType", activeDeviceType);
+			devicesDiscovered.insert("discoveryMethod", QStringLiteral("ssdp"));
+			devicesDiscovered.insert("devices", deviceList);
+			callback(devicesDiscovered);
+		});
+#endif
+}
+
 QJsonObject LedDeviceHomeAssistant::getProperties(const QJsonObject& params)
 {
 	_hostName = params[CONFIG_HOST].toString("");
@@ -309,6 +354,84 @@ QJsonObject LedDeviceHomeAssistant::getProperties(const QJsonObject& params)
 	return properties;
 }
 
+void LedDeviceHomeAssistant::getPropertiesAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_apiPort = params[CONFIG_PORT].toInt(API_DEFAULT_PORT);
+	_useSsl = params[CONFIG_USE_SSL].toBool(false);
+	_bearerToken = params[CONFIG_AUTH_TOKEN].toString("");
+	QString const filter = params["filter"].toString("");
+
+	Info(_log, "Get properties for %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(_hostName));
+
+	QPointer<LedDeviceHomeAssistant> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[self, filter, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int resolvedPort) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			self->_apiPort = resolvedPort;
+			if (!self->openRestAPI())
+			{
+				callback({});
+				return;
+			}
+
+			self->_restApi->setPath(filter);
+			self->_restApi->getAsync(context, [self, context, callback](const httpResponse& response) {
+				if (self.isNull() || context.isNull())
+				{
+					return;
+				}
+				if (response.error())
+				{
+					Warning(self->_log, "%s get properties failed with error: '%s'", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(response.getErrorReason()));
+				}
+
+				QJsonObject propertiesDetails;
+				const QJsonDocument jsonDoc = response.getBody();
+				if (jsonDoc.isArray())
+				{
+					const QJsonArray jsonArray = jsonDoc.array();
+					QVector<QJsonValue> filteredVector;
+					for (const QJsonValue& value : jsonArray)
+					{
+						QJsonObject obj = value.toObject();
+						if (obj[ENTITY_ID].toString().startsWith("light."))
+						{
+							filteredVector.append(obj);
+						}
+					}
+					std::sort(filteredVector.begin(), filteredVector.end(), [](const QJsonValue& a, const QJsonValue& b) {
+						return a.toObject()["attributes"].toObject()["friendly_name"].toString() <
+						       b.toObject()["attributes"].toObject()["friendly_name"].toString();
+					});
+					QJsonArray sortedArray;
+					for (const QJsonValue& value : filteredVector)
+					{
+						sortedArray.append(value);
+					}
+					propertiesDetails.insert("lightEntities", sortedArray);
+				}
+
+				if (!propertiesDetails.isEmpty())
+				{
+					propertiesDetails.insert("ledCount", 1);
+				}
+				QJsonObject properties;
+				properties.insert("properties", propertiesDetails);
+				callback(properties);
+			});
+		});
+}
+
 void LedDeviceHomeAssistant::identify(const QJsonObject& params)
 {
 	_hostName = params[CONFIG_HOST].toString("");
@@ -335,6 +458,54 @@ void LedDeviceHomeAssistant::identify(const QJsonObject& params)
 	{
 		Warning(_log, "%s identification failed with error: '%s'", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(response.getErrorReason()));
 	}
+}
+
+void LedDeviceHomeAssistant::identifyAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceVoidCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_apiPort = params[CONFIG_PORT].toInt(API_DEFAULT_PORT);
+	_useSsl = params[CONFIG_USE_SSL].toBool(false);
+	_bearerToken = params[CONFIG_AUTH_TOKEN].toString("");
+	QJsonArray const lightEntityIds = params[ENTITY_ID].toArray();
+
+	Info(_log, "Identify %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(_hostName));
+
+	QPointer<LedDeviceHomeAssistant> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[self, lightEntityIds, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int resolvedPort) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			self->_apiPort = resolvedPort;
+			if (!self->openRestAPI())
+			{
+				callback();
+				return;
+			}
+
+			self->_restApi->setPath(API_LIGHT_TURN_ON);
+			QJsonObject serviceAttributes{ {ENTITY_ID, lightEntityIds} };
+			serviceAttributes.insert(FLASH, "short");
+
+			self->_restApi->postAsync(serviceAttributes, context, [self, context, callback](const httpResponse& response) {
+				if (self.isNull() || context.isNull())
+				{
+					return;
+				}
+				if (response.error())
+				{
+					Warning(self->_log, "%s identification failed with error: '%s'", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(response.getErrorReason()));
+				}
+				callback();
+			});
+		});
 }
 
 bool LedDeviceHomeAssistant::powerOn()

@@ -331,6 +331,7 @@ protected:
 	/// @return A JSON structure holding a list of devices found
 	///
 	QJsonObject discover(const QJsonObject& params) override;
+	void discoverAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback) override;
 
 	///
 	/// @brief Get the Hue Bridge device's resource properties
@@ -349,6 +350,7 @@ protected:
 	/// @return A JSON structure holding the device's properties
 	///
 	QJsonObject getProperties(const QJsonObject& params) override;
+	void getPropertiesAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback) override;
 
 	///
 	/// @brief Add an authorization/client-key to the Hue Bridge device
@@ -365,6 +367,7 @@ protected:
 	/// @return A JSON structure holding the authorization keys
 	///
 	QJsonObject addAuthorization(const QJsonObject& params) override;
+	void addAuthorizationAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback) override;
 
 	void setBridgeId(const QString& bridgeId);
 

@@ -22,6 +22,10 @@ public:
 	~WebJsonRpc() override;
 
 	void handleMessage(const QtHttpRequest* request);
+	bool isRequestPending() const { return _unlocked; }
+
+signals:
+	void replySent();
 
 private:
 	QtHttpServer* _httpServer;

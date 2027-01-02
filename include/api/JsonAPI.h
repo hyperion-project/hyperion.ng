@@ -356,10 +356,10 @@ private:
 	void handleGetTokenList(const JsonApiCommand& cmd);
 	void handleLogin(const QJsonObject &message, const JsonApiCommand& cmd);
 
-	void handleLedDeviceDiscover(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd);
-	void handleLedDeviceGetProperties(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd);
-	void handleLedDeviceIdentify(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd);
-	void handleLedDeviceAddAuthorization(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd);
+	void handleLedDeviceDiscover(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd);
+	void handleLedDeviceGetProperties(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd);
+	void handleLedDeviceIdentify(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd);
+	void handleLedDeviceAddAuthorization(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd);
 
 	QJsonObject getBasicCommandReply(bool success, const QString &command, int tan, InstanceCmd::Type isInstanceCmd) const;
 

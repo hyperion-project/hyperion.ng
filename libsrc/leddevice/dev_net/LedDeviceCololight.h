@@ -123,6 +123,7 @@ public:
 	/// @return A JSON structure holding a list of devices found
 	///
 	QJsonObject discover(const QJsonObject& params) override;
+	void discoverAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback) override;
 
 	///
 	/// @brief Get a Cololight device's resource properties
@@ -138,6 +139,7 @@ public:
 	/// @return A JSON structure holding the device's properties
 	///
 	QJsonObject getProperties(const QJsonObject& params) override;
+	void getPropertiesAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback) override;
 
 	///
 	/// @brief Send an update to the Cololight device to identify it.
@@ -152,6 +154,7 @@ public:
 	/// @param[in] params Parameters to address device
 	///
 	void identify(const QJsonObject& params) override;
+	void identifyAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceVoidCallback callback) override;
 
 protected:
 

@@ -57,10 +57,30 @@ void JsonClientConnection::readRequest()
 		_receiveBuffer = _receiveBuffer.mid(bytes);
 
 		// handle message
+		++_runningCommands;
 		_jsonAPI->handleMessage(message);
+		--_runningCommands;
+
+		if (_isDeleteRequested)
+		{
+			if (_runningCommands == 0)
+			{
+				deleteLater();
+			}
+			return;
+		}
 
 		// try too look up '\n' again
 		bytes = _receiveBuffer.indexOf('\n') + 1;
+	}
+}
+
+void JsonClientConnection::deleteWhenIdle()
+{
+	_isDeleteRequested = true;
+	if (_runningCommands == 0)
+	{
+		deleteLater();
 	}
 }
 

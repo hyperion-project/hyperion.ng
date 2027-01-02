@@ -17,6 +17,7 @@
 #include <QVector>
 #include <QMap>
 #include <QScopedPointer>
+#include <QPointer>
 #include <QMutex>
 #include <QLoggingCategory>
 
@@ -172,6 +173,33 @@ public:
 	/// @param[in] params Parameters to address device
 	/// @return A JSON structure holding the authorization key/token
 	virtual QJsonObject addAuthorization(const QJsonObject& params);
+
+	using LedDeviceCallback = std::function<void(const QJsonObject& result)>;
+	using LedDeviceVoidCallback = std::function<void()>;
+
+	///
+	/// @brief Asynchronously discover devices of this type available (for configuration).
+	/// Default implementation delegates to the synchronous discover() method.
+	///
+	virtual void discoverAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback);
+
+	///
+	/// @brief Asynchronously get the device's properties.
+	/// Default implementation delegates to the synchronous getProperties() method.
+	///
+	virtual void getPropertiesAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback);
+
+	///
+	/// @brief Asynchronously identify the device.
+	/// Default implementation delegates to the synchronous identify() method.
+	///
+	virtual void identifyAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceVoidCallback callback);
+
+	///
+	/// @brief Asynchronously add an authorization/client-key or token to the device.
+	/// Default implementation delegates to the synchronous addAuthorization() method.
+	///
+	virtual void addAuthorizationAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback);
 
 	///
 	/// @brief Check, if device is properly initialised

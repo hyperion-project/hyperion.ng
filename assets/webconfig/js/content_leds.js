@@ -1411,8 +1411,6 @@ $(document).ready(function () {
           default:
             host.disable();
             host.setValue(val);
-            //Trigger getProperties via host value
-            conf_editor.notifyWatchers(specOptPath + "host");
             break;
         }
 
@@ -2503,6 +2501,8 @@ async function discover_device(ledType, params) {
   return discoveryResult;
 }
 
+const inFlightPropertiesRequests = {};
+
 async function getProperties_device(ledType, key, params) {
   var disabled = $('#btn_submit_controller').is(':disabled');
   // Take care that connfig cannot be saved during background processing
@@ -2515,7 +2515,13 @@ async function getProperties_device(ledType, key, params) {
 
   // get device's properties, if properties not available in chache
   if (!devicesProperties[ledType][key]) {
-    const res = await requestLedDeviceProperties(ledType, params);
+    const requestKey = `${ledType}:${key}`;
+    if (!inFlightPropertiesRequests[requestKey]) {
+      inFlightPropertiesRequests[requestKey] = requestLedDeviceProperties(ledType, params).finally(() => {
+        delete inFlightPropertiesRequests[requestKey];
+      });
+    }
+    const res = await inFlightPropertiesRequests[requestKey];
     if (res && !res.error) {
       var ledDeviceProperties = res.info.properties;
 

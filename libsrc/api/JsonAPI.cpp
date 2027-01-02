@@ -7,11 +7,11 @@
 #include <QBuffer>
 #include <QByteArray>
 #include <QTimer>
+#include <QPointer>
 #include <QHostInfo>
 #include <QMultiMap>
 #include <QRegularExpression>
 #include <QStringList>
-#include <QEventLoop>
 
 // project includes
 #include "hyperion/SettingsManager.h"
@@ -59,6 +59,7 @@
 #endif
 
 #include <chrono>
+#include <memory>
 #include <utility>
 
 Q_LOGGING_CATEGORY(api_msg_request, "hyperion.api.msg.request");
@@ -558,56 +559,75 @@ void JsonAPI::handleGetImageSnapshotCommand(const QJsonObject& message, const Js
 		imageFormat = "jpg";
 	}
 
-	Image<ColorRgb> capturedImage;
-	QEventLoop loop;
-	QTimer timer;
-	timer.setSingleShot(true);
+	constexpr int IMAGE_TIMEOUT_MS = 500; // half a second timeout
 
-	const int IMAGE_TIMEOUT_MS = 500; // half a second timeout
-	connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+	QPointer<JsonAPI> self(this);
+	auto* context = new QObject(this);
+	auto* timer = new QTimer(context);
+	timer->setSingleShot(true);
+	auto completed = std::make_shared<bool>(false);
 
-	QObject tempContext; // context object for single-shot connection
-	auto connection = QObject::connect(hyperion.get(), &Hyperion::currentImage, &tempContext,
-		[&capturedImage, &loop](const Image<ColorRgb>& img){
-			capturedImage = img;
-			loop.quit();
+	connect(timer, &QTimer::timeout, context, [self, context, completed, cmd, IMAGE_TIMEOUT_MS]() {
+		if (*completed)
+		{
+			return;
+		}
+		*completed = true;
+		context->deleteLater();
+		if (!self.isNull())
+		{
+			self->sendErrorReply(QString("No image available within %1 ms").arg(IMAGE_TIMEOUT_MS), cmd);
+		}
+	});
+
+	connect(hyperion.get(), &Hyperion::currentImage, context,
+		[self, context, timer, completed, imageFormat, cmd](const Image<ColorRgb>& capturedImage) {
+			if (*completed)
+			{
+				return;
+			}
+			*completed = true;
+			timer->stop();
+			context->deleteLater();
+			if (self.isNull())
+			{
+				return;
+			}
+
+			if (capturedImage.isNull())
+			{
+				self->sendErrorReply("No image available", cmd);
+				return;
+			}
+
+			QImage qimg = capturedImage.toQImage();
+			// Optional: limit size similar to callbacks logic
+			const int MAX_WIDTH = 1280;
+			if (qimg.width() > MAX_WIDTH)
+			{
+				qimg = qimg.scaledToWidth(MAX_WIDTH, Qt::FastTransformation);
+			}
+
+			QByteArray byteArray;
+			QBuffer buffer(&byteArray);
+			buffer.open(QIODevice::WriteOnly);
+			const char* fmt = (imageFormat == "png") ? "PNG" : "JPG";
+			if (!qimg.save(&buffer, fmt))
+			{
+				self->sendErrorReply("Failed to encode image", cmd);
+				return;
+			}
+			buffer.close();
+
+			QJsonObject info;
+			info["format"] = imageFormat;
+			info["width"] = qimg.width();
+			info["height"] = qimg.height();
+			info["data"] = QStringLiteral("data:image/") + imageFormat + QStringLiteral(";base64,") + QString::fromLatin1(byteArray.toBase64());
+			self->sendSuccessDataReply(info, cmd);
 		});
 
-	timer.start(IMAGE_TIMEOUT_MS);
-	loop.exec();
-	QObject::disconnect(connection);
-
-	if (capturedImage.isNull())
-	{
-		sendErrorReply(QString("No image available within %1 ms").arg(IMAGE_TIMEOUT_MS), cmd);
-		return;
-	}
-
-	QImage qimg = capturedImage.toQImage();
-	// Optional: limit size similar to callbacks logic
-	const int MAX_WIDTH = 1280;
-	if (qimg.width() > MAX_WIDTH)
-	{
-		qimg = qimg.scaledToWidth(MAX_WIDTH, Qt::FastTransformation);
-	}
-
-	QByteArray byteArray;
-	QBuffer buffer(&byteArray);
-	buffer.open(QIODevice::WriteOnly);
-	const char* fmt = (imageFormat == "png") ? "PNG" : "JPG";
-	if (!qimg.save(&buffer, fmt))
-	{
-		sendErrorReply("Failed to encode image", cmd);
-		return;
-	}
-	buffer.close();
-
-	QJsonObject info;
-	info["format"] = imageFormat;
-	info["width"] = qimg.width();
-	info["height"] = qimg.height();
-	info["data"] = QStringLiteral("data:image/") + imageFormat + QStringLiteral(";base64,") + QString::fromLatin1(byteArray.toBase64());
-	sendSuccessDataReply(info, cmd);
+	timer->start(IMAGE_TIMEOUT_MS);
 }
 
 void JsonAPI::handleGetLedSnapshotCommand(const QJsonObject& /*message*/, const JsonApiCommand &cmd)
@@ -619,52 +639,63 @@ void JsonAPI::handleGetLedSnapshotCommand(const QJsonObject& /*message*/, const 
 		return;
 	}
 
-	QVector<ColorRgb> ledColors;
-	QEventLoop loop;
-	QTimer timer;
+	QPointer<JsonAPI> self(this);
+	auto* context = new QObject(this);
+	auto* timer = new QTimer(context);
+	timer->setSingleShot(true);
+	auto completed = std::make_shared<bool>(false);
 
-	// Timeout handling (ensuring loop quits on timeout)
-	timer.setSingleShot(true);
-	connect(&timer, &QTimer::timeout, this, [&loop]() {
-		loop.quit();  // Stop waiting if timeout occurs
+	connect(timer, &QTimer::timeout, context, [self, context, completed, cmd]() {
+		if (*completed)
+		{
+			return;
+		}
+		*completed = true;
+		context->deleteLater();
+		if (!self.isNull())
+		{
+			QString const replyMsg = QString("No LED color data available, i.e.no LED update was done within the last %1 ms").arg(LED_DATA_TIMEOUT.count());
+			self->sendErrorReply(replyMsg, cmd);
+		}
 	});
 
-	// Capture LED colors when the LED data signal is emitted (execute only once)
-	auto thisContext = std::make_unique<QObject>();
-	auto pcontext = thisContext.get();
-	auto connection = QObject::connect(hyperion.get(), &Hyperion::ledDeviceData, pcontext,
-			[this, &loop, &ledColors, cmd](QVector<ColorRgb> ledColorsUpdate) {
-		ledColors = ledColorsUpdate;
-		loop.quit();  // Ensure the event loop quits immediately when data is received
+	connect(hyperion.get(), &Hyperion::ledDeviceData, context,
+		[self, context, timer, completed, cmd](const QVector<ColorRgb>& ledColors) {
+			if (*completed)
+			{
+				return;
+			}
+			*completed = true;
+			timer->stop();
+			context->deleteLater();
+			if (self.isNull())
+			{
+				return;
+			}
 
-		QJsonArray ledRgbColorsArray;
-		for (const auto &color : ledColors)
-		{
-			QJsonArray rgbArray;
-			rgbArray.append(color.red);
-			rgbArray.append(color.green);
-			rgbArray.append(color.blue);
-			ledRgbColorsArray.append(rgbArray);
-		}
-		QJsonObject info;
-		info["leds"] = ledRgbColorsArray;
+			if (ledColors.empty())
+			{
+				QString const replyMsg = QString("No LED color data available, i.e.no LED update was done within the last %1 ms").arg(LED_DATA_TIMEOUT.count());
+				self->sendErrorReply(replyMsg, cmd);
+				return;
+			}
 
-		sendSuccessDataReply(info, cmd);
-	}
-	);
+			QJsonArray ledRgbColorsArray;
+			for (const auto &color : ledColors)
+			{
+				QJsonArray rgbArray;
+				rgbArray.append(color.red);
+				rgbArray.append(color.green);
+				rgbArray.append(color.blue);
+				ledRgbColorsArray.append(rgbArray);
+			}
+			QJsonObject info;
+			info["leds"] = ledRgbColorsArray;
 
-	// Start the timer and wait for either the signal or timeout
-	timer.start(LED_DATA_TIMEOUT);
-	loop.exec();
-	QObject::disconnect(connection);
+			self->sendSuccessDataReply(info, cmd);
+		});
 
-	// If no data was received, return an error
-	if (ledColors.empty())
-	{
-		QString const replyMsg = QString("No LED color data available, i.e.no LED update was done within the last %1 ms").arg(LED_DATA_TIMEOUT.count());
-		sendErrorReply(replyMsg, cmd);
-		return;
-	}
+	timer->start(LED_DATA_TIMEOUT);
 }
 
 void JsonAPI::handleInstanceDataCommand(const QJsonObject &message, const JsonApiCommand &cmd)
@@ -1884,61 +1915,92 @@ void JsonAPI::handleLedDeviceCommand(const QJsonObject &message, const JsonApiCo
 	}
 
 	QJsonObject const config { { "type", devType } };
-	QScopedPointer<LedDevice> const ledDevice(LedDeviceFactory::construct(config));
+	QSharedPointer<LedDevice> const ledDevice(LedDeviceFactory::construct(config));
 
 	switch (cmd.subCommand) {
 	case SubCommand::Discover:
-		handleLedDeviceDiscover(*ledDevice, message, cmd);
+		handleLedDeviceDiscover(ledDevice, message, cmd);
 	break;
 	case SubCommand::GetProperties:
-		handleLedDeviceGetProperties(*ledDevice, message, cmd);
+		handleLedDeviceGetProperties(ledDevice, message, cmd);
 	break;
 	case SubCommand::Identify:
-		handleLedDeviceIdentify(*ledDevice, message, cmd);
+		handleLedDeviceIdentify(ledDevice, message, cmd);
 	break;
 	case SubCommand::AddAuthorization:
-		handleLedDeviceAddAuthorization(*ledDevice, message, cmd);
+		handleLedDeviceAddAuthorization(ledDevice, message, cmd);
 	break;
 	default:
 	break;
 	}
 }
 
-void JsonAPI::handleLedDeviceDiscover(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
+void JsonAPI::handleLedDeviceDiscover(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
 {
 	const QJsonObject &params = message["params"].toObject();
 	qCDebug(api_leddevice).noquote() << "Discover devices: " << JsonUtils::toCompact(params);
 
-	const QJsonObject devicesDiscovered = ledDevice.discover(params);
-	qCDebug(api_leddevice).noquote() << "Discovered devices: " << JsonUtils::toCompact(devicesDiscovered);
-	sendSuccessDataReply(devicesDiscovered, cmd);
+	QPointer<JsonAPI> self(this);
+	ledDevice->discoverAsync(params, QPointer<QObject>(this),
+		[self, ledDevice, cmd](const QJsonObject& devicesDiscovered) {
+			if (self.isNull())
+			{
+				return;
+			}
+			qCDebug(api_leddevice).noquote() << "Discovered devices: " << JsonUtils::toCompact(devicesDiscovered);
+			self->sendSuccessDataReply(devicesDiscovered, cmd);
+		});
 }
 
-void JsonAPI::handleLedDeviceGetProperties(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
+void JsonAPI::handleLedDeviceGetProperties(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
 {
 	const QJsonObject &params = message["params"].toObject();
 	qCDebug(api_leddevice).noquote() << "Get device properties:" << JsonUtils::toCompact(params);
-	const QJsonObject deviceProperties = ledDevice.getProperties(params);
-	qCDebug(api_leddevice).noquote() << "Device properties:" << JsonUtils::toCompact(deviceProperties);
-	sendSuccessDataReply(deviceProperties, cmd);
+
+	QPointer<JsonAPI> self(this);
+	ledDevice->getPropertiesAsync(params, QPointer<QObject>(this),
+		[self, ledDevice, cmd](const QJsonObject& deviceProperties) {
+			if (self.isNull())
+			{
+				return;
+			}
+			qCDebug(api_leddevice).noquote() << "Device properties:" << JsonUtils::toCompact(deviceProperties);
+			self->sendSuccessDataReply(deviceProperties, cmd);
+		});
 }
 
-void JsonAPI::handleLedDeviceIdentify(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
+void JsonAPI::handleLedDeviceIdentify(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
 {
 	const QJsonObject &params = message["params"].toObject();
 	qCDebug(api_leddevice).noquote() << "Identify device:" << JsonUtils::toCompact(params);
-	ledDevice.identify(params);
-	qCDebug(api_leddevice).noquote() << "Identified device:" << JsonUtils::toCompact(params);
-	sendSuccessReply(cmd);
+
+	QPointer<JsonAPI> self(this);
+	ledDevice->identifyAsync(params, QPointer<QObject>(this),
+		[self, ledDevice, cmd]() {
+			if (self.isNull())
+			{
+				return;
+			}
+			qCDebug(api_leddevice).noquote() << "Identified device";
+			self->sendSuccessReply(cmd);
+		});
 }
 
-void JsonAPI::handleLedDeviceAddAuthorization(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
+void JsonAPI::handleLedDeviceAddAuthorization(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
 {
 	const QJsonObject& params = message["params"].toObject();
 	qCDebug(api_leddevice) << "Add authorization to device:" << JsonUtils::toCompact(params);
-	const QJsonObject response = ledDevice.addAuthorization(params);
-	qCDebug(api_leddevice) << "Add authorization response:" << JsonUtils::toCompact(response);
-	sendSuccessDataReply(response, cmd);
+
+	QPointer<JsonAPI> self(this);
+	ledDevice->addAuthorizationAsync(params, QPointer<QObject>(this),
+		[self, ledDevice, cmd](const QJsonObject& response) {
+			if (self.isNull())
+			{
+				return;
+			}
+			qCDebug(api_leddevice) << "Add authorization response:" << JsonUtils::toCompact(response);
+			self->sendSuccessDataReply(response, cmd);
+		});
 }
 
 void JsonAPI::handleInputSourceCommand(const QJsonObject& message, const JsonApiCommand& cmd) {
@@ -1974,22 +2036,43 @@ void JsonAPI::handleServiceCommand(const QJsonObject &message, const JsonApiComm
 #endif
 		if (!serviceType.isEmpty())
 		{
-			QJsonArray serviceList;
 #ifdef ENABLE_MDNS
-			QMetaObject::invokeMethod(MdnsBrowser::getInstance().get(), "browseForServiceType",
+			auto browser = MdnsBrowser::getInstance();
+			QMetaObject::invokeMethod(browser.get(), "browseForServiceType",
 									  Qt::QueuedConnection, Q_ARG(QByteArray, serviceType));
 
-			serviceList = MdnsBrowser::getInstance()->getServicesDiscoveredJson(serviceType, MdnsServiceRegister::getServiceNameFilter(type), DEFAULT_DISCOVER_TIMEOUT);
-#endif
+			QPointer<JsonAPI> self(this);
+			browser->discoverServicesAsync(
+				serviceType,
+				MdnsServiceRegister::getServiceNameFilter(type),
+				DEFAULT_DISCOVER_TIMEOUT,
+				QPointer<QObject>(this),
+				[self, type, discoveryMethod, cmd](QJsonArray serviceList) {
+					if (self.isNull())
+					{
+						return;
+					}
+					QJsonObject servicesDiscovered;
+					QJsonObject servicesOfType;
+
+					servicesOfType.insert(type, serviceList);
+
+					servicesDiscovered.insert("discoveryMethod", discoveryMethod);
+					servicesDiscovered.insert("services", servicesOfType);
+
+					self->sendSuccessDataReply(servicesDiscovered, cmd);
+				});
+#else
 			QJsonObject servicesDiscovered;
 			QJsonObject servicesOfType;
 
-			servicesOfType.insert(type, serviceList);
+			servicesOfType.insert(type, QJsonArray{});
 
 			servicesDiscovered.insert("discoveryMethod", discoveryMethod);
 			servicesDiscovered.insert("services", servicesOfType);
 
 			sendSuccessDataReply(servicesDiscovered, cmd);
+#endif
 		}
 		else
 		{

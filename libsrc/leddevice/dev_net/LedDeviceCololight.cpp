@@ -678,6 +678,37 @@ QJsonObject LedDeviceCololight::discover(const QJsonObject& /*params*/)
 	return devicesDiscovered;
 }
 
+void LedDeviceCololight::discoverAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+#ifdef ENABLE_MDNS
+	QPointer<LedDeviceCololight> self(this);
+	QString const activeDeviceType = _activeDeviceType;
+	MdnsBrowser::getInstance()->discoverServicesAsync(
+		MdnsServiceRegister::getServiceType(activeDeviceType),
+		MdnsServiceRegister::getServiceNameFilter(activeDeviceType),
+		DEFAULT_DISCOVER_TIMEOUT,
+		context,
+		[self, activeDeviceType, context, callback = std::move(callback)](QJsonArray deviceList) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject devicesDiscovered;
+			devicesDiscovered.insert("ledDeviceType", activeDeviceType);
+			devicesDiscovered.insert("discoveryMethod", QStringLiteral("mDNS"));
+			devicesDiscovered.insert("devices", deviceList);
+			callback(devicesDiscovered);
+		});
+#else
+	callback(discover(params));
+#endif
+}
+
 QJsonObject LedDeviceCololight::getProperties(const QJsonObject& params)
 {
 	_hostName = params[CONFIG_HOST].toString("");
@@ -720,6 +751,60 @@ QJsonObject LedDeviceCololight::getProperties(const QJsonObject& params)
 	return properties;
 }
 
+void LedDeviceCololight::getPropertiesAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_port = STREAM_DEFAULT_PORT;
+
+	Info(_log, "Get properties for %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(_hostName));
+
+	QPointer<LedDeviceCololight> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _port, QAbstractSocket::AnyIPProtocol, context,
+		[self, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int /*port*/) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			if (self->ProviderUdp::open() != 0)
+			{
+				callback({});
+				return;
+			}
+
+			QJsonObject properties;
+			QJsonObject propertiesDetails;
+
+			if (self->getInfo())
+			{
+				QString modelTypeText;
+				switch (self->_modelType) {
+				case STRIP:
+					modelTypeText = "Strip";
+					break;
+				case PLUS:
+					modelTypeText = "Plus";
+					break;
+				default:
+					modelTypeText = "Strip";
+					break;
+				}
+				propertiesDetails.insert("modelType", modelTypeText);
+				propertiesDetails.insert("ledCount", self->getLedCount());
+				propertiesDetails.insert("ledBeadCount", self->_ledBeadCount);
+				propertiesDetails.insert("distance", self->_distance);
+			}
+
+			properties.insert("properties", propertiesDetails);
+			callback(properties);
+		});
+}
+
 void LedDeviceCololight::identify(const QJsonObject& params)
 {
 	_hostName = params[CONFIG_HOST].toString("");
@@ -741,4 +826,49 @@ void LedDeviceCololight::identify(const QJsonObject& params)
 
 		setColor(ColorRgb::BLACK);
 	}
+}
+
+void LedDeviceCololight::identifyAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceVoidCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_port = STREAM_DEFAULT_PORT;
+
+	Info(_log, "Identify %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(_hostName));
+
+	QPointer<LedDeviceCololight> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _port, QAbstractSocket::AnyIPProtocol, context,
+		[self, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int /*port*/) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			if (self->ProviderUdp::open() != 0)
+			{
+				callback();
+				return;
+			}
+
+			if (self->setStateDirect(false) && self->setState(true))
+			{
+				self->setEffect(THE_CIRCUS);
+				QTimer::singleShot(DEFAULT_IDENTIFY_TIME, context.data(), [self, context, callback]() {
+					if (self.isNull() || context.isNull())
+					{
+						return;
+					}
+					self->setColor(ColorRgb::BLACK);
+					callback();
+				});
+			}
+			else
+			{
+				callback();
+			}
+		});
 }

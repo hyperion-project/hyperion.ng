@@ -2,9 +2,11 @@
 #define SSDPDISCOVER_H
 
 #include <chrono>
+#include <functional>
 
 #include <QHostAddress>
 #include <QMultiMap>
+#include <QPointer>
 #include <QUrl>
 #include <QRegularExpression>
 
@@ -93,6 +95,13 @@ public:
 	/// @return Number of service records found (meeting the search & filter criteria)
 	///
 	int discoverServices(const QString &searchTarget="ssdp:all", const QString &key="LOCATION");
+
+	/// @brief Asynchronously discover services via SSDP without blocking.
+	/// Invokes @p callback on @p context's thread with the discovered services JSON array once the search window completes.
+	void discoverServicesAsync(const QString& searchTarget,
+	                           const QString& key,
+	                           const QPointer<QObject>& context,
+	                           std::function<void(QJsonArray)> callback);
 
 	///
 	/// @brief Get services discovered during discoverServices().
@@ -190,6 +199,7 @@ private:
 	/// @param[in] st Search Target
 	///
 	void sendSearch(const QString &st);
+	void processDiscoveryDatagrams(const QString& key);
 
 private:
 
