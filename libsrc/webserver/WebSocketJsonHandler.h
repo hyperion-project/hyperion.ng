@@ -26,15 +26,20 @@ public:
 
 signals:
 	void disconnected();
+	void commandStarted();
+	void commandFinished();
 
 private slots:
 	void onTextMessageReceived(const QString& message);
 	void onBinaryMessageReceived(const QByteArray& message);
 	void onDisconnected();
+	void processMessages();
 	qint64 sendMessage(QJsonObject obj);
 
 private:
 	QWebSocket* _websocket;
+	QStringList _pendingMessages;
+	bool _isProcessing = false;
 
 	QSharedPointer<Logger> _log;
 	QSharedPointer<JsonAPI> _jsonAPI;

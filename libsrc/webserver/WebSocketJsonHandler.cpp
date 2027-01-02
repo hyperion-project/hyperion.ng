@@ -48,7 +48,31 @@ void WebSocketJsonHandler::close()
 void WebSocketJsonHandler::onTextMessageReceived(const QString& message)
 {
 	qCDebug(comm_websocket_receive) << "[" << _peerAddress << "] WebSocket message received:" << message;
-	_jsonAPI->handleMessage(message);
+	// Commands may run a nested event loop, i.e. the client can disconnect before the command returned.
+	// QWebSocket does not support this while it emits a message, therefore the message is processed later.
+	const bool wasEmpty = _pendingMessages.isEmpty();
+	_pendingMessages.append(message);
+	if (wasEmpty && !_isProcessing)
+	{
+		QMetaObject::invokeMethod(this, &WebSocketJsonHandler::processMessages, Qt::QueuedConnection);
+	}
+}
+
+void WebSocketJsonHandler::processMessages()
+{
+	if (_isProcessing || _pendingMessages.isEmpty() || _jsonAPI.isNull())
+	{
+		return;
+	}
+
+	_isProcessing = true;
+	emit commandStarted();
+	while (!_pendingMessages.isEmpty())
+	{
+		_jsonAPI->handleMessage(_pendingMessages.takeFirst());
+	}
+	_isProcessing = false;
+	emit commandFinished();
 }
 
 void WebSocketJsonHandler::onBinaryMessageReceived(const QByteArray& message)
@@ -65,5 +89,6 @@ qint64 WebSocketJsonHandler::sendMessage(QJsonObject obj)
 
 void WebSocketJsonHandler::onDisconnected()
 {
+	_pendingMessages.clear();
 	Debug(_log, "WebSocket disconnected from %s initiated via: %s", QSTRING_CSTR(_peerAddress), QSTRING_CSTR(_origin));
 }

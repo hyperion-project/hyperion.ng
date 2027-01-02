@@ -35,6 +35,10 @@ public:
 
 	QHostAddress getClientAddress() const;
 
+	/// @brief Delete this object, but not while a command is running.
+	/// Commands may run a nested event loop, i.e. the client can disconnect before the command returned.
+	void deleteWhenIdle();
+
 signals:
 	void connectionClosed();
 
@@ -50,7 +54,9 @@ private slots:
 
 private:
 	QTcpSocket* _socket;
-
+	int _runningCommands = 0;
+	bool _isDeleteRequested = false;
+	
 	QSharedPointer<Logger> _log;
 	QSharedPointer<JsonAPI> _jsonAPI;
 	QString _peerAddress;

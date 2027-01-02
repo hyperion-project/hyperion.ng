@@ -80,8 +80,13 @@ void JsonServer::stop()
 	}
 
 	// Ensure all open connections are deleted from the owning thread
-	qDeleteAll(_openConnections);
+	const auto openConnections = _openConnections;
 	_openConnections.clear();
+	for (auto* connection : openConnections)
+	{
+		connection->disconnect(this);
+		connection->deleteWhenIdle();
+	}
 
 	Info(_log, "JSON-Server stopped");
 
@@ -136,5 +141,5 @@ void JsonServer::closedConnection()
 	_openConnections.remove(connection);
 
 	// schedule to delete the connection object
-	connection->deleteLater();
+	connection->deleteWhenIdle();
 }

@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - JSON TCP & WebSocket: Connections are not dropped hard any longer for external login attempts with password.
   - Path traversal in the web server when document_root is set - _Thanks to @Ionavel for reporting_
   - JSON-API: Clients without the admin login might subscribe to too much information - _Thanks to @Ionavel for reporting_ 
+  - JSON-API: Connection objects are deleted while a command is running - _Thanks to @Ionavel for reporting_ 
   - RGBW - White algorithms "Cold white" and "Neutral white" no longer dim colours without a white part, e.g. pure red was sent with less than half of its brightness
 
 ---

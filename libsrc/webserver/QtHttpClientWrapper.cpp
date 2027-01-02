@@ -72,6 +72,13 @@ void QtHttpClientWrapper::injectCorsHeaders(QtHttpReply* reply) const
 
 void QtHttpClientWrapper::onClientDataReceived (void)
 {
+	// Do not re-enter while a command is running inside a nested event loop;
+	// remaining bytes stay buffered and will be processed once the command returns.
+	if (m_runningCommands > 0)
+	{
+		return;
+	}
+
 	if (m_sockClient != Q_NULLPTR && m_sockClient->isOpen())
 	{
 		if (!m_sockClient->isTransactionStarted())
@@ -266,7 +273,18 @@ void QtHttpClientWrapper::onClientDataReceived (void)
 							m_webJsonRpc = MAKE_TRACKED_SHARED(WebJsonRpc, this, m_currentRequest, m_serverHandle, m_localConnection);
 						}
 
+						beginCommand();
 						m_webJsonRpc->handleMessage(m_currentRequest);
+						endCommand();
+						if (m_isDeleteRequested)
+						{
+							return;
+						}
+						if (m_sockClient != Q_NULLPTR && m_sockClient->isOpen() && m_sockClient->bytesAvailable() > 0)
+						{
+							QMetaObject::invokeMethod(this, &QtHttpClientWrapper::onClientDataReceived, Qt::QueuedConnection);
+							return;
+						}
 						break;
 					}
 				}
@@ -427,6 +445,34 @@ void QtHttpClientWrapper::closeConnection(QtHttpReply::StatusCode code)
 	m_sockClient->close ();
 }
 
+void QtHttpClientWrapper::beginCommand()
+{
+	++m_runningCommands;
+}
+
+void QtHttpClientWrapper::endCommand()
+{
+	--m_runningCommands;
+	if (m_isDeleteRequested)
+	{
+		deleteWhenIdle();
+	}
+}
+
+void QtHttpClientWrapper::deleteWhenIdle()
+{
+	m_isDeleteRequested = true;
+	if (m_runningCommands == 0)
+	{
+		// WebSocket upgrades transfer the TCP socket to QWebSocketServer.
+		deleteLater();
+		if (!isSocketOwnedByWebSocketServer())
+		{
+			m_sockClient->deleteLater();
+		}
+	}
+}
+
 void QtHttpClientWrapper::closeWebSocketConnection()
 {
 	if (!m_websocketClient.isNull())
@@ -444,5 +490,7 @@ void QtHttpClientWrapper::onNewWebSocketConnection() {
 		webSocket->setParent(this);
 		// Manage the WebSocketJsonHandler for this connection
 		m_websocketClient = MAKE_TRACKED_SHARED(WebSocketJsonHandler, webSocket);
+		connect(m_websocketClient.get(), &WebSocketJsonHandler::commandStarted, this, &QtHttpClientWrapper::beginCommand);
+		connect(m_websocketClient.get(), &WebSocketJsonHandler::commandFinished, this, &QtHttpClientWrapper::endCommand);
 	}
 }
