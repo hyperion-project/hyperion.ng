@@ -1367,6 +1367,51 @@ QJsonObject LedDevicePhilipsHueBridge::discover(const QJsonObject & /*params*/)
 	return devicesDiscovered;
 }
 
+void LedDevicePhilipsHueBridge::discoverAsync(const QJsonObject& /*params*/, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	QPointer<LedDevicePhilipsHueBridge> self(this);
+	QString const activeDeviceType = _activeDeviceType;
+#ifdef ENABLE_MDNS
+	MdnsBrowser::getInstance()->discoverServicesAsync(
+		MdnsServiceRegister::getServiceType(activeDeviceType),
+		MdnsServiceRegister::getServiceNameFilter(activeDeviceType),
+		DEFAULT_DISCOVER_TIMEOUT,
+		context,
+		[self, activeDeviceType, context, callback = std::move(callback)](QJsonArray deviceList) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject devicesDiscovered;
+			devicesDiscovered.insert("ledDeviceType", activeDeviceType);
+			devicesDiscovered.insert("discoveryMethod", QStringLiteral("mDNS"));
+			devicesDiscovered.insert("devices", deviceList);
+			callback(devicesDiscovered);
+		});
+#else
+	auto ssdp = QSharedPointer<SSDPDiscover>::create();
+	ssdp->skipDuplicateKeys(true);
+	ssdp->setSearchFilter(SSDP_FILTER, SSDP_FILTER_HEADER);
+	ssdp->discoverServicesAsync(SSDP_ID, "LOCATION", context,
+		[self, ssdp, activeDeviceType, context, callback = std::move(callback)](QJsonArray deviceList) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject devicesDiscovered;
+			devicesDiscovered.insert("ledDeviceType", activeDeviceType);
+			devicesDiscovered.insert("discoveryMethod", QStringLiteral("ssdp"));
+			devicesDiscovered.insert("devices", deviceList);
+			callback(devicesDiscovered);
+		});
+#endif
+}
+
 QJsonObject LedDevicePhilipsHueBridge::getProperties(const QJsonObject &params)
 {
 	_hostName = params[CONFIG_HOST].toString("");
@@ -1431,6 +1476,89 @@ QJsonObject LedDevicePhilipsHueBridge::getProperties(const QJsonObject &params)
 	return properties;
 }
 
+void LedDevicePhilipsHueBridge::getPropertiesAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_apiPort = params[CONFIG_PORT].toInt();
+	_authToken = params[CONFIG_USERNAME].toString("");
+	setBridgeId(params[DEV_DATA_BRIDGEID].toString(""));
+	QString const filter = params["filter"].toString("");
+
+	Info(_log, "Get properties for %s, bridge-id: [%s], hostname (%s) ", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(getBridgeId()), QSTRING_CSTR(_hostName));
+
+	QPointer<LedDevicePhilipsHueBridge> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[self, filter, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int resolvedPort) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			self->_apiPort = resolvedPort;
+
+			QJsonDocument bridgeDetails = self->retrieveBridgeDetails();
+			if (bridgeDetails.isEmpty())
+			{
+				Warning(self->_log, "%s failed to get properties for bridge-id: [%s]. Unable to retrieve required bridge details.", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(self->getBridgeId()));
+				callback({});
+				return;
+			}
+
+			self->setBridgeDetails(bridgeDetails);
+			self->_useApiV2 = self->_isAPIv2Ready;
+
+			if (!self->openRestAPI())
+			{
+				callback({});
+				return;
+			}
+
+			if (self->_authToken == API_RESOURCE_CONFIG)
+			{
+				QJsonObject properties;
+				properties.insert("properties", bridgeDetails.object());
+				properties.insert("isEntertainmentReady", self->_isHueEntertainmentReady);
+				properties.insert("isAPIv2Ready", self->_isAPIv2Ready);
+				callback(properties);
+				return;
+			}
+
+			if (self->_useApiV2)
+			{
+				self->configureSsl();
+			}
+
+			if (self->isInError())
+			{
+				callback({});
+				return;
+			}
+
+			self->setBaseApiEnvironment(self->_useApiV2);
+			self->_restApi->setPath(filter);
+			self->_restApi->getAsync(context, [self, context, callback](const httpResponse& response) {
+				if (self.isNull() || context.isNull())
+				{
+					return;
+				}
+				if (response.error())
+				{
+					Warning(self->_log, "%s getting properties for bridge-id: [%s] failed with error: '%s'", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(self->getBridgeId()), QSTRING_CSTR(response.getErrorReason()));
+				}
+				QJsonObject properties;
+				properties.insert("properties", response.getBody().object());
+				properties.insert("isEntertainmentReady", self->_isHueEntertainmentReady);
+				properties.insert("isAPIv2Ready", self->_isAPIv2Ready);
+				callback(properties);
+			});
+		});
+}
+
 QJsonObject LedDevicePhilipsHueBridge::addAuthorization(const QJsonObject &params)
 {
 	// Generate a new Phillips-Bridge device client/application key
@@ -1485,6 +1613,82 @@ QJsonObject LedDevicePhilipsHueBridge::addAuthorization(const QJsonObject &param
 	}
 
 	return responseBody;
+}
+
+void LedDevicePhilipsHueBridge::addAuthorizationAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_apiPort = params[CONFIG_PORT].toInt();
+	setBridgeId(params[DEV_DATA_BRIDGEID].toString(""));
+
+	Info(_log, "Add authorized user for %s, bridge-id: [%s], hostname (%s) ", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(getBridgeId()), QSTRING_CSTR(_hostName));
+
+	QPointer<LedDevicePhilipsHueBridge> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[self, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int resolvedPort) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			self->_apiPort = resolvedPort;
+
+			QJsonDocument bridgeDetails = self->retrieveBridgeDetails();
+			if (bridgeDetails.isEmpty())
+			{
+				Warning(self->_log, "%s failed to generate an authorization/client key for bridge-id: [%s]. Unable to retrieve required bridge details.", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(self->getBridgeId()));
+				callback({});
+				return;
+			}
+
+			self->setBridgeDetails(bridgeDetails);
+			self->_useApiV2 = self->_isAPIv2Ready;
+
+			if (!self->openRestAPI())
+			{
+				callback({});
+				return;
+			}
+
+			if (self->_useApiV2)
+			{
+				self->configureSsl();
+			}
+
+			if (self->isInError())
+			{
+				callback({});
+				return;
+			}
+
+			self->setBaseApiEnvironment(self->_useApiV2, API_BASE_PATH_V1);
+
+			QJsonObject clientKeyCmd{{"devicetype", "hyperion#" + QHostInfo::localHostName()}, {"generateclientkey", true}};
+			self->_restApi->setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+			self->_restApi->postAsync(clientKeyCmd, context, [self, context, callback](const httpResponse& response) {
+				if (self.isNull() || context.isNull())
+				{
+					return;
+				}
+				if (response.error())
+				{
+					Warning(self->_log, "%s generation of an authorization/client key for bridge-id: [%s] failed with error: '%s'", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(self->getBridgeId()), QSTRING_CSTR(response.getErrorReason()));
+					callback({});
+					return;
+				}
+				QJsonObject responseBody;
+				if (!self->checkApiError(response.getBody(), false))
+				{
+					responseBody = response.getBody().array().first().toObject().value("success").toObject();
+				}
+				callback(responseBody);
+			});
+		});
 }
 
 void LedDevicePhilipsHueBridge::setBridgeId(const QString &bridgeId)

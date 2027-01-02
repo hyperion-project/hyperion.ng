@@ -1915,61 +1915,92 @@ void JsonAPI::handleLedDeviceCommand(const QJsonObject &message, const JsonApiCo
 	}
 
 	QJsonObject const config { { "type", devType } };
-	QScopedPointer<LedDevice> const ledDevice(LedDeviceFactory::construct(config));
+	QSharedPointer<LedDevice> const ledDevice(LedDeviceFactory::construct(config));
 
 	switch (cmd.subCommand) {
 	case SubCommand::Discover:
-		handleLedDeviceDiscover(*ledDevice, message, cmd);
+		handleLedDeviceDiscover(ledDevice, message, cmd);
 	break;
 	case SubCommand::GetProperties:
-		handleLedDeviceGetProperties(*ledDevice, message, cmd);
+		handleLedDeviceGetProperties(ledDevice, message, cmd);
 	break;
 	case SubCommand::Identify:
-		handleLedDeviceIdentify(*ledDevice, message, cmd);
+		handleLedDeviceIdentify(ledDevice, message, cmd);
 	break;
 	case SubCommand::AddAuthorization:
-		handleLedDeviceAddAuthorization(*ledDevice, message, cmd);
+		handleLedDeviceAddAuthorization(ledDevice, message, cmd);
 	break;
 	default:
 	break;
 	}
 }
 
-void JsonAPI::handleLedDeviceDiscover(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
+void JsonAPI::handleLedDeviceDiscover(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
 {
 	const QJsonObject &params = message["params"].toObject();
 	qCDebug(api_leddevice).noquote() << "Discover devices: " << JsonUtils::toCompact(params);
 
-	const QJsonObject devicesDiscovered = ledDevice.discover(params);
-	qCDebug(api_leddevice).noquote() << "Discovered devices: " << JsonUtils::toCompact(devicesDiscovered);
-	sendSuccessDataReply(devicesDiscovered, cmd);
+	QPointer<JsonAPI> self(this);
+	ledDevice->discoverAsync(params, QPointer<QObject>(this),
+		[self, ledDevice, cmd](const QJsonObject& devicesDiscovered) {
+			if (self.isNull())
+			{
+				return;
+			}
+			qCDebug(api_leddevice).noquote() << "Discovered devices: " << JsonUtils::toCompact(devicesDiscovered);
+			self->sendSuccessDataReply(devicesDiscovered, cmd);
+		});
 }
 
-void JsonAPI::handleLedDeviceGetProperties(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
+void JsonAPI::handleLedDeviceGetProperties(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
 {
 	const QJsonObject &params = message["params"].toObject();
 	qCDebug(api_leddevice).noquote() << "Get device properties:" << JsonUtils::toCompact(params);
-	const QJsonObject deviceProperties = ledDevice.getProperties(params);
-	qCDebug(api_leddevice).noquote() << "Device properties:" << JsonUtils::toCompact(deviceProperties);
-	sendSuccessDataReply(deviceProperties, cmd);
+
+	QPointer<JsonAPI> self(this);
+	ledDevice->getPropertiesAsync(params, QPointer<QObject>(this),
+		[self, ledDevice, cmd](const QJsonObject& deviceProperties) {
+			if (self.isNull())
+			{
+				return;
+			}
+			qCDebug(api_leddevice).noquote() << "Device properties:" << JsonUtils::toCompact(deviceProperties);
+			self->sendSuccessDataReply(deviceProperties, cmd);
+		});
 }
 
-void JsonAPI::handleLedDeviceIdentify(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
+void JsonAPI::handleLedDeviceIdentify(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
 {
 	const QJsonObject &params = message["params"].toObject();
 	qCDebug(api_leddevice).noquote() << "Identify device:" << JsonUtils::toCompact(params);
-	ledDevice.identify(params);
-	qCDebug(api_leddevice).noquote() << "Identified device:" << JsonUtils::toCompact(params);
-	sendSuccessReply(cmd);
+
+	QPointer<JsonAPI> self(this);
+	ledDevice->identifyAsync(params, QPointer<QObject>(this),
+		[self, ledDevice, cmd]() {
+			if (self.isNull())
+			{
+				return;
+			}
+			qCDebug(api_leddevice).noquote() << "Identified device";
+			self->sendSuccessReply(cmd);
+		});
 }
 
-void JsonAPI::handleLedDeviceAddAuthorization(LedDevice& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
+void JsonAPI::handleLedDeviceAddAuthorization(const QSharedPointer<LedDevice>& ledDevice, const QJsonObject& message, const JsonApiCommand& cmd)
 {
 	const QJsonObject& params = message["params"].toObject();
 	qCDebug(api_leddevice) << "Add authorization to device:" << JsonUtils::toCompact(params);
-	const QJsonObject response = ledDevice.addAuthorization(params);
-	qCDebug(api_leddevice) << "Add authorization response:" << JsonUtils::toCompact(response);
-	sendSuccessDataReply(response, cmd);
+
+	QPointer<JsonAPI> self(this);
+	ledDevice->addAuthorizationAsync(params, QPointer<QObject>(this),
+		[self, ledDevice, cmd](const QJsonObject& response) {
+			if (self.isNull())
+			{
+				return;
+			}
+			qCDebug(api_leddevice) << "Add authorization response:" << JsonUtils::toCompact(response);
+			self->sendSuccessDataReply(response, cmd);
+		});
 }
 
 void JsonAPI::handleInputSourceCommand(const QJsonObject& message, const JsonApiCommand& cmd) {

@@ -819,6 +819,42 @@ QJsonObject LedDevice::addAuthorization(const QJsonObject& /*params*/)
 	return QJsonObject(); 
 }
 
+void LedDevice::discoverAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	QJsonObject const result = discover(params);
+	if (callback && !context.isNull())
+	{
+		callback(result);
+	}
+}
+
+void LedDevice::getPropertiesAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	QJsonObject const result = getProperties(params);
+	if (callback && !context.isNull())
+	{
+		callback(result);
+	}
+}
+
+void LedDevice::identifyAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceVoidCallback callback)
+{
+	identify(params);
+	if (callback && !context.isNull())
+	{
+		callback();
+	}
+}
+
+void LedDevice::addAuthorizationAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	QJsonObject const result = addAuthorization(params);
+	if (callback && !context.isNull())
+	{
+		callback(result);
+	}
+}
+
 void LedDevice::setLogger(QSharedPointer<Logger> log)
 {
 	_log = log;

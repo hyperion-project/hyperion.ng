@@ -1307,6 +1307,52 @@ QJsonObject LedDeviceYeelight::discover(const QJsonObject& /*params*/)
 	return devicesDiscovered;
 }
 
+void LedDeviceYeelight::discoverAsync(const QJsonObject& /*params*/, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	QPointer<LedDeviceYeelight> self(this);
+	QString const activeDeviceType = _activeDeviceType;
+#ifdef ENABLE_MDNS
+	MdnsBrowser::getInstance()->discoverServicesAsync(
+		MdnsServiceRegister::getServiceType(activeDeviceType),
+		MdnsServiceRegister::getServiceNameFilter(activeDeviceType),
+		DEFAULT_DISCOVER_TIMEOUT,
+		context,
+		[self, activeDeviceType, context, callback = std::move(callback)](QJsonArray deviceList) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject devicesDiscovered;
+			devicesDiscovered.insert("ledDeviceType", activeDeviceType);
+			devicesDiscovered.insert("discoveryMethod", QStringLiteral("mDNS"));
+			devicesDiscovered.insert("devices", deviceList);
+			callback(devicesDiscovered);
+		});
+#else
+	auto ssdp = QSharedPointer<SSDPDiscover>::create();
+	ssdp->setPort(SSDP_PORT);
+	ssdp->skipDuplicateKeys(true);
+	ssdp->setSearchFilter(SSDP_FILTER, SSDP_FILTER_HEADER);
+	ssdp->discoverServicesAsync(SSDP_ID, "LOCATION", context,
+		[self, ssdp, activeDeviceType, context, callback = std::move(callback)](QJsonArray deviceList) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject devicesDiscovered;
+			devicesDiscovered.insert("ledDeviceType", activeDeviceType);
+			devicesDiscovered.insert("discoveryMethod", QStringLiteral("ssdp"));
+			devicesDiscovered.insert("devices", deviceList);
+			callback(devicesDiscovered);
+		});
+#endif
+}
+
 QJsonObject LedDeviceYeelight::getProperties(const QJsonObject& params)
 {
 	QJsonObject properties;
@@ -1327,6 +1373,36 @@ QJsonObject LedDeviceYeelight::getProperties(const QJsonObject& params)
 	return properties;
 }
 
+void LedDeviceYeelight::getPropertiesAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	QString const hostName = params[CONFIG_HOST].toString("");
+	auto const apiPort = params[CONFIG_PORT].toInt(API_DEFAULT_PORT);
+
+	Info(_log, "Get properties for %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(hostName));
+
+	QPointer<LedDeviceYeelight> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, hostName, apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[self, apiPort, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int /*resolvedPort*/) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject properties;
+			YeelightLight yeelight(self->_log, resolvedHost, static_cast<quint16>(apiPort));
+			if (yeelight.open())
+			{
+				properties.insert("properties", yeelight.getProperties());
+				yeelight.close();
+			}
+			callback(properties);
+		});
+}
+
 void LedDeviceYeelight::identify(const QJsonObject& params)
 {
 	QString hostName = params[CONFIG_HOST].toString("");
@@ -1341,6 +1417,35 @@ void LedDeviceYeelight::identify(const QJsonObject& params)
 		yeelight.identify();
 		yeelight.close();
 	}
+}
+
+void LedDeviceYeelight::identifyAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceVoidCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	QString const hostName = params[CONFIG_HOST].toString("");
+	auto const apiPort = params[CONFIG_PORT].toInt(API_DEFAULT_PORT);
+
+	Info(_log, "Identify %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(hostName));
+
+	QPointer<LedDeviceYeelight> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, hostName, apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[self, apiPort, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int /*resolvedPort*/) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			YeelightLight yeelight(self->_log, resolvedHost, static_cast<quint16>(apiPort));
+			if (yeelight.open())
+			{
+				yeelight.identify();
+				yeelight.close();
+			}
+			callback();
+		});
 }
 
 int LedDeviceYeelight::write(const QVector<ColorRgb> & ledValues)

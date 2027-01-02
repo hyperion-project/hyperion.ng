@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QHostInfo>
+#include <QTimer>
 
 // Constants
 namespace {
@@ -200,6 +201,124 @@ void SSDPDiscover::readPendingDatagrams()
 	}
 }
 
+void SSDPDiscover::processDiscoveryDatagrams(const QString& key)
+{
+	while (_udpSocket->hasPendingDatagrams())
+	{
+		QByteArray datagram;
+		datagram.resize(_udpSocket->pendingDatagramSize());
+		QHostAddress sender;
+		quint16 senderPort;
+
+		_udpSocket->readDatagram(datagram.data(), datagram.size(), &sender, &senderPort);
+
+		QString data(datagram);
+
+		QMap<QString,QString> headers;
+		// parse request
+		QStringList entries = QStringUtils::split(data,"\n", QStringUtils::SplitBehavior::SkipEmptyParts);
+		for(auto entry : entries)
+		{
+			// http header parse skip
+			if(entry.contains("HTTP/1.1"))
+				continue;
+
+			// split into key:value, be aware that value field may contain also a ":"
+			entry = entry.simplified();
+			int pos = entry.indexOf(":");
+			if(pos == -1)
+				continue;
+
+			headers[entry.left(pos).trimmed().toUpper()] = entry.mid(pos+1).trimmed();
+		}
+
+		QRegularExpressionMatch match = _regExFilter.match(headers[_filterHeader]);
+		if ( match.hasMatch() )
+		{
+			Debug(_log,"Found target [%s], plus record [%s] matches [%s:%s]", QSTRING_CSTR(_searchTarget), QSTRING_CSTR(headers[_filterHeader]), QSTRING_CSTR(_filterHeader), QSTRING_CSTR(_filter) );
+
+			QString mapKey = headers[key];
+
+			SSDPService service;
+			service.cacheControl = headers["CACHE-CONTROL"];
+			service.location = QUrl (headers["LOCATION"]);
+			service.server = headers["SERVER"];
+			service.searchTarget = headers["ST"];
+			service.uniqueServiceName = headers["USN"];
+
+			headers.remove("CACHE-CONTROL");
+			headers.remove("LOCATION");
+			headers.remove("SERVER");
+			headers.remove("ST");
+			headers.remove("USN");
+
+			service.otherHeaders = headers;
+
+			if ( _skipDupKeys )
+			{
+				_services.replace(mapKey, service);
+			}
+			else
+			{
+				_services.insert(mapKey, service);
+			}
+		}
+	}
+}
+
+void SSDPDiscover::discoverServicesAsync(const QString& searchTarget,
+                                         const QString& key,
+                                         const QPointer<QObject>& context,
+                                         std::function<void(QJsonArray)> callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_searchTarget = searchTarget;
+	_services.clear();
+
+	Debug(_log, "Async search for Service [%s], address [%s], port [%d]", QSTRING_CSTR(_searchTarget), QSTRING_CSTR(_ssdpAddr.toString()), _ssdpPort);
+
+	auto* reqContext = new QObject(context.data());
+	auto* timer = new QTimer(reqContext);
+	timer->setSingleShot(true);
+
+	QPointer<SSDPDiscover> self(this);
+	QObject::connect(_udpSocket, &QUdpSocket::readyRead, reqContext, [self, timer, key]() {
+		if (self.isNull())
+		{
+			return;
+		}
+		self->processDiscoveryDatagrams(key);
+		timer->start(500);
+	});
+
+	QObject::connect(timer, &QTimer::timeout, reqContext, [self, context, reqContext, key, callback = std::move(callback)]() {
+		reqContext->deleteLater();
+		if (self.isNull() || context.isNull())
+		{
+			return;
+		}
+		self->processDiscoveryDatagrams(key);
+		self->_udpSocket->close();
+
+		if (self->_services.empty())
+		{
+			Debug(self->_log, "Search target [%s], no record(s) matching [%s:%s]", QSTRING_CSTR(self->_searchTarget), QSTRING_CSTR(self->_filterHeader), QSTRING_CSTR(self->_filter));
+		}
+		else
+		{
+			Debug(self->_log, " [%lld] service record(s) found", static_cast<long long>(self->_services.size()));
+		}
+		callback(self->getServicesDiscoveredJson());
+	});
+
+	sendSearch(_searchTarget);
+	timer->start(_ssdpTimeout);
+}
+
 int SSDPDiscover::discoverServices(const QString& searchTarget, const QString& key)
 {
 	_searchTarget = searchTarget;
@@ -216,68 +335,7 @@ int SSDPDiscover::discoverServices(const QString& searchTarget, const QString& k
 	{
 		while (_udpSocket->waitForReadyRead(500))
 		{
-			QByteArray datagram;
-			while (_udpSocket->hasPendingDatagrams())
-			{
-
-				datagram.resize(_udpSocket->pendingDatagramSize());
-				QHostAddress sender;
-				quint16 senderPort;
-
-				_udpSocket->readDatagram(datagram.data(), datagram.size(), &sender, &senderPort);
-
-				QString data(datagram);
-
-				QMap<QString,QString> headers;
-				// parse request
-				QStringList entries = QStringUtils::split(data,"\n", QStringUtils::SplitBehavior::SkipEmptyParts);
-				for(auto entry : entries)
-				{
-					// http header parse skip
-					if(entry.contains("HTTP/1.1"))
-						continue;
-
-					// split into key:vale, be aware that value field may contain also a ":"
-					entry = entry.simplified();
-					int pos = entry.indexOf(":");
-					if(pos == -1)
-						continue;
-
-					headers[entry.left(pos).trimmed().toUpper()] = entry.mid(pos+1).trimmed();
-				}
-
-				QRegularExpressionMatch match = _regExFilter.match(headers[_filterHeader]);
-				if ( match.hasMatch() )
-				{
-					Debug(_log,"Found target [%s], plus record [%s] matches [%s:%s]", QSTRING_CSTR(_searchTarget), QSTRING_CSTR(headers[_filterHeader]), QSTRING_CSTR(_filterHeader), QSTRING_CSTR(_filter) );
-
-					QString mapKey = headers[key];
-
-					SSDPService service;
-					service.cacheControl = headers["CACHE-CONTROL"];
-					service.location = QUrl (headers["LOCATION"]);
-					service.server = headers["SERVER"];
-					service.searchTarget = headers["ST"];
-					service.uniqueServiceName = headers["USN"];
-
-					headers.remove("CACHE-CONTROL");
-					headers.remove("LOCATION");
-					headers.remove("SERVER");
-					headers.remove("ST");
-					headers.remove("USN");
-
-					service.otherHeaders = headers;
-
-					if ( _skipDupKeys )
-					{
-						_services.replace(mapKey, service);
-					}
-					else
-					{
-						_services.insert(mapKey, service);
-					}
-				}
-			}
+			processDiscoveryDatagrams(key);
 		}
 	}
 	_udpSocket->close();

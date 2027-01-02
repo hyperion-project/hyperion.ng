@@ -2,6 +2,10 @@
 
 #include <QEventLoop>
 #include <QJsonArray>
+#include <QPointer>
+#include <QTimer>
+#include <functional>
+#include <memory>
 
 #include <HyperionConfig.h>
 #include <netutils/NetUtils.h>
@@ -212,6 +216,250 @@ inline bool convertMdnsToIp(QSharedPointer<Logger> log, QString& mdnsName)
 {
 	int ignoredPort {MAX_PORT};
 	return convertMdnsToIp(log, mdnsName, ignoredPort);
+}
+
+///
+/// @brief Asynchronously resolve an mDNS service instance into an mDNS service record without blocking.
+///
+#ifdef ENABLE_MDNS
+inline void resolveMdnsServiceRecordAsync(const QByteArray& serviceInstance,
+                                          const QPointer<QObject>& context,
+                                          std::function<void(const QMdnsEngine::Record&)> callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	if (!MdnsBrowser::isMdnsService(serviceInstance))
+	{
+		callback(QMdnsEngine::Record());
+		return;
+	}
+
+	qRegisterMetaType<QMdnsEngine::Record>("QMdnsEngine::Record");
+
+	MdnsBrowser* browser = MdnsBrowser::getInstance().get();
+	auto* reqContext = new QObject(context.data());
+	auto* timer = new QTimer(reqContext);
+	timer->setSingleShot(true);
+	auto completed = std::make_shared<bool>(false);
+
+	QObject::connect(timer, &QTimer::timeout, reqContext, [context, reqContext, completed, callback]() {
+		if (*completed)
+		{
+			return;
+		}
+		*completed = true;
+		reqContext->deleteLater();
+		if (!context.isNull())
+		{
+			callback(QMdnsEngine::Record());
+		}
+	});
+
+	QObject::connect(browser, &MdnsBrowser::isServiceRecordResolved, reqContext,
+		[serviceInstance, context, reqContext, timer, completed, callback](const QByteArray& resolvedServiceInstance, const QMdnsEngine::Record& resolvedServiceRecord) {
+			if (*completed || serviceInstance != resolvedServiceInstance)
+			{
+				return;
+			}
+			*completed = true;
+			timer->stop();
+			reqContext->deleteLater();
+			if (!context.isNull())
+			{
+				callback(resolvedServiceRecord);
+			}
+		});
+
+	timer->start(DEFAULT_DISCOVER_TIMEOUT);
+
+	QMetaObject::invokeMethod(browser, "resolveServiceInstance",
+							  Qt::QueuedConnection,
+							  Q_ARG(QByteArray, serviceInstance));
+}
+#endif
+
+///
+/// @brief Asynchronously resolve an mDNS hostname into an IP-address without blocking.
+///
+inline void resolveMdnsHostToAddressAsync(QSharedPointer<Logger> log,
+                                          const QString& hostname,
+                                          QAbstractSocket::NetworkLayerProtocol protocol,
+                                          const QPointer<QObject>& context,
+                                          std::function<void(bool, const QString&)> callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	if (hostname.isEmpty())
+	{
+		callback(false, hostname);
+		return;
+	}
+
+	if (!MdnsUtils::isMdns(hostname))
+	{
+		Debug(log, "Given name [%s] is not an mDNS hostname, no mDNS resolution is required", QSTRING_CSTR(hostname));
+		callback(true, hostname);
+		return;
+	}
+
+#ifdef ENABLE_MDNS
+	MdnsBrowser* browser = MdnsBrowser::getInstance().get();
+	auto* reqContext = new QObject(context.data());
+	auto* timer = new QTimer(reqContext);
+	timer->setSingleShot(true);
+	auto completed = std::make_shared<bool>(false);
+
+	QObject::connect(timer, &QTimer::timeout, reqContext, [log, hostname, context, reqContext, completed, callback]() {
+		if (*completed)
+		{
+			return;
+		}
+		*completed = true;
+		reqContext->deleteLater();
+		if (!context.isNull())
+		{
+			Debug(log, "Timed out resolving mDNS hostname [%s] into an IP-address", QSTRING_CSTR(hostname));
+			callback(false, hostname);
+		}
+	});
+
+	QObject::connect(browser, &MdnsBrowser::isFirstAddressResolved, reqContext,
+		[log, hostname, context, reqContext, timer, completed, callback](const QString& resolvedHostname, const QHostAddress& addr) {
+			if (*completed || hostname != resolvedHostname)
+			{
+				return;
+			}
+			*completed = true;
+			timer->stop();
+			reqContext->deleteLater();
+			if (context.isNull())
+			{
+				return;
+			}
+
+			QString const address = addr.toString();
+			if (address.isNull())
+			{
+				Debug(log, "Failed resolving mDNS hostname [%s] into an IP-address", QSTRING_CSTR(hostname));
+				callback(false, hostname);
+			}
+			else
+			{
+				Debug(log, "Resolved mDNS hostname [%s] to IP-address [%s]", QSTRING_CSTR(hostname), QSTRING_CSTR(address));
+				callback(true, address);
+			}
+		});
+
+	timer->start(DEFAULT_ADDRESS_RESOLVE_TIMEOUT);
+
+	qRegisterMetaType<QAbstractSocket::NetworkLayerProtocol>("QAbstractSocket::NetworkLayerProtocol");
+	QMetaObject::invokeMethod(browser, "resolveFirstAddress",
+							  Qt::QueuedConnection,
+							  Q_ARG(QSharedPointer<Logger>, log),
+							  Q_ARG(QString, hostname),
+							  Q_ARG(QAbstractSocket::NetworkLayerProtocol, protocol));
+#else
+	Debug(log, "mDNS resolution is disabled, letting the operating system handle hostname [%s]!", QSTRING_CSTR(hostname));
+	callback(true, hostname);
+#endif
+}
+
+///
+/// @brief Asynchronously resolve an mDNS service- or hostname into an IP-address without blocking.
+///
+inline void convertMdnsToIpAsync(QSharedPointer<Logger> log,
+                                 const QString& mdnsName,
+                                 int port,
+                                 QAbstractSocket::NetworkLayerProtocol protocol,
+                                 const QPointer<QObject>& context,
+                                 std::function<void(bool, const QString&, int)> callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	if (!MdnsUtils::isMdns(mdnsName))
+	{
+		Debug(log, "Given name [%s] is not an mDNS name, no mDNS resolution is required", QSTRING_CSTR(mdnsName));
+		callback(true, mdnsName, port);
+		return;
+	}
+
+#ifdef ENABLE_MDNS
+	auto resolveHost = [log, protocol, context, callback](const QString& mdnsHostname, int resolvedPort) {
+		resolveMdnsHostToAddressAsync(log, mdnsHostname, protocol, context,
+			[log, mdnsHostname, resolvedPort, context, callback](bool ok, const QString& address) {
+				if (context.isNull())
+				{
+					return;
+				}
+				if (ok)
+				{
+					Info(log, "Successfully resolved mDNS hostname [%s] into IP-address [%s]", QSTRING_CSTR(mdnsHostname), QSTRING_CSTR(address));
+					callback(true, address, resolvedPort);
+				}
+				else
+				{
+					// If mDNS resolver failed, let the OS resolve it
+					Debug(log, "Cannot resolve IP-address for given mDNS hostname [%s], let the operation system handle it!", QSTRING_CSTR(mdnsHostname));
+					callback(true, mdnsHostname, resolvedPort);
+				}
+			});
+	};
+
+	if (MdnsBrowser::isMdnsService(mdnsName))
+	{
+		Debug(log, "Given hostname [%s] is an mDNS service name, will try to resolve it into an mDNS hostname", QSTRING_CSTR(mdnsName));
+
+		resolveMdnsServiceRecordAsync(mdnsName.toUtf8(), context,
+			[log, mdnsName, port, context, callback, resolveHost](const QMdnsEngine::Record& service) {
+				if (context.isNull())
+				{
+					return;
+				}
+				if (!service.target().isEmpty())
+				{
+					QString const mdnsHostname = service.target();
+					int const servicePort = service.port();
+					Info(log, "Resolved mDNS service [%s] to the mDNS hostname [%s], service port [%d]", QSTRING_CSTR(mdnsName), service.target().constData(), servicePort);
+					resolveHost(mdnsHostname, servicePort);
+				}
+				else
+				{
+					Error(log, "Failed to resolve the mDNS service [%s] into an mDNS hostname!", QSTRING_CSTR(mdnsName));
+					callback(false, mdnsName, port);
+				}
+			});
+	}
+	else
+	{
+		resolveHost(mdnsName, port);
+	}
+#else
+	if (MdnsUtils::isMdnsService(mdnsName))
+	{
+		Error(log, "mDNS support is disabled: cannot resolve service instance [%s]. Enable MDNS support.", QSTRING_CSTR(mdnsName));
+		callback(false, mdnsName, port);
+		return;
+	}
+	Debug(log, "mDNS support is disabled, letting the operating system handle hostname [%s].", QSTRING_CSTR(mdnsName));
+	callback(true, mdnsName, port);
+#endif
+}
+
+inline void convertMdnsToIpAsync(QSharedPointer<Logger> log,
+                                 const QString& mdnsName,
+                                 const QPointer<QObject>& context,
+                                 std::function<void(bool, const QString&, int)> callback)
+{
+	convertMdnsToIpAsync(std::move(log), mdnsName, MAX_PORT, QAbstractSocket::AnyIPProtocol, context, std::move(callback));
 }
 
 }

@@ -14,10 +14,12 @@
 
 #include <QFile>
 #include <QBasicTimer>
+#include <QPointer>
 #include <QTimerEvent>
 #include <QLoggingCategory>
 
 #include <chrono>
+#include <functional>
 
 Q_DECLARE_LOGGING_CATEGORY(restapi_msg_request);
 Q_DECLARE_LOGGING_CATEGORY(restapi_msg_reply_success);
@@ -393,6 +395,25 @@ public:
 	///
 	httpResponse deleteResource(const QUrl& url);
 
+	using ResponseCallback = std::function<void(const httpResponse&)>;
+
+	/// @brief Execute GET request asynchronously without blocking.
+	void getAsync(const QPointer<QObject>& context, ResponseCallback callback);
+	void getAsync(const QUrl& url, const QPointer<QObject>& context, ResponseCallback callback);
+
+	/// @brief Execute PUT request asynchronously without blocking.
+	void putAsync(const QJsonObject& body, const QPointer<QObject>& context, ResponseCallback callback);
+	void putAsync(const QString& body, const QPointer<QObject>& context, ResponseCallback callback);
+	void putAsync(const QUrl& url, const QByteArray& body, const QPointer<QObject>& context, ResponseCallback callback);
+
+	/// @brief Execute POST request asynchronously without blocking.
+	void postAsync(const QJsonObject& body, const QPointer<QObject>& context, ResponseCallback callback);
+	void postAsync(const QString& body, const QPointer<QObject>& context, ResponseCallback callback);
+	void postAsync(const QUrl& url, const QByteArray& body, const QPointer<QObject>& context, ResponseCallback callback);
+
+	/// @brief Execute DELETE request asynchronously without blocking.
+	void deleteResourceAsync(const QUrl& url, const QPointer<QObject>& context, ResponseCallback callback);
+
 	///
 	/// @brief Handle responses for REST requests
 	///
@@ -461,6 +482,9 @@ private:
 
 
 	httpResponse executeOperation(QNetworkAccessManager::Operation op, const QUrl& url, const QByteArray& body = {});
+	void executeOperationAsync(QNetworkAccessManager::Operation op, const QUrl& url, const QByteArray& body, const QPointer<QObject>& context, ResponseCallback callback);
+	QNetworkReply* startOperation(QNetworkAccessManager::Operation op, const QUrl& url, const QByteArray& body, QString& opCode);
+	httpResponse finishOperation(QNetworkAccessManager::Operation op, const QUrl& url, const QByteArray& body, const QString& opCode, const QDateTime& start, QNetworkReply* reply) const;
 
 	bool handleSslError(const QSslError& error, const QSslConfiguration& sslConfig);
 

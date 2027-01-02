@@ -114,6 +114,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub Test package action simplified
 - CMake: Cleaner/Less build output - new standalone grabber options (ENABLE_*_EXT)
 - CMake: Decoupling (standalone) grabbers from full hyperion target (new hyperion-interface, grabber-base and priority-muxer target)
+- Made JsonAPI (and WebJsonRpc) reply asynchronously, removed nested QEventLoops in JsonAPI
+- Add async building blocks for network devices (mDNS resolution, REST calls, SSDP discovery)
 
 ## [2.2.1](https://github.com/hyperion-project/hyperion.ng/releases/tag/2.2.1) - 2026-04-06
 

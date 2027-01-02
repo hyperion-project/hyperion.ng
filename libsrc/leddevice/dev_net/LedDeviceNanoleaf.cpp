@@ -453,6 +453,51 @@ QJsonObject LedDeviceNanoleaf::discover(const QJsonObject& /*params*/)
 	return devicesDiscovered;
 }
 
+void LedDeviceNanoleaf::discoverAsync(const QJsonObject& /*params*/, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	QPointer<LedDeviceNanoleaf> self(this);
+	QString const activeDeviceType = _activeDeviceType;
+#ifdef ENABLE_MDNS
+	MdnsBrowser::getInstance()->discoverServicesAsync(
+		MdnsServiceRegister::getServiceType(activeDeviceType),
+		MdnsServiceRegister::getServiceNameFilter(activeDeviceType),
+		DEFAULT_DISCOVER_TIMEOUT,
+		context,
+		[self, activeDeviceType, context, callback = std::move(callback)](QJsonArray deviceList) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject devicesDiscovered;
+			devicesDiscovered.insert("ledDeviceType", activeDeviceType);
+			devicesDiscovered.insert("discoveryMethod", QStringLiteral("mDNS"));
+			devicesDiscovered.insert("devices", deviceList);
+			callback(devicesDiscovered);
+		});
+#else
+	auto ssdp = QSharedPointer<SSDPDiscover>::create();
+	QString const searchTargetFilter = QString("%1|%2").arg(SSDP_NANOLEAF, SSDP_LIGHTPANELS);
+	ssdp->setSearchFilter(searchTargetFilter, SSDP_FILTER_HEADER);
+	ssdp->discoverServicesAsync(SSDP_ID, "LOCATION", context,
+		[self, ssdp, activeDeviceType, context, callback = std::move(callback)](QJsonArray deviceList) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject devicesDiscovered;
+			devicesDiscovered.insert("ledDeviceType", activeDeviceType);
+			devicesDiscovered.insert("discoveryMethod", QStringLiteral("ssdp"));
+			devicesDiscovered.insert("devices", deviceList);
+			callback(devicesDiscovered);
+		});
+#endif
+}
+
 QJsonObject LedDeviceNanoleaf::getProperties(const QJsonObject& params)
 {
 	_hostName = params[CONFIG_HOST].toString("");
@@ -490,6 +535,59 @@ QJsonObject LedDeviceNanoleaf::getProperties(const QJsonObject& params)
 	return properties;
 }
 
+void LedDeviceNanoleaf::getPropertiesAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_apiPort = API_DEFAULT_PORT;
+	_authToken = params[CONFIG_AUTH_TOKEN].toString("");
+	QString const filter = params["filter"].toString("");
+
+	Info(_log, "Get properties for %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(_hostName));
+
+	QPointer<LedDeviceNanoleaf> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[self, filter, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int resolvedPort) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			self->_apiPort = resolvedPort;
+			if (!self->openRestAPI())
+			{
+				callback({});
+				return;
+			}
+
+			self->_restApi->setPath(filter);
+			self->_restApi->getAsync(context, [self, context, callback](const httpResponse& response) {
+				if (self.isNull() || context.isNull())
+				{
+					return;
+				}
+				if (response.error())
+				{
+					Warning(self->_log, "%s get properties failed with error: '%s'", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(response.getErrorReason()));
+				}
+				QJsonObject propertiesDetails = response.getBody().object();
+				if (!propertiesDetails.isEmpty())
+				{
+					QJsonObject jsonLayout = propertiesDetails.value(API_PANELLAYOUT).toObject().value(PANEL_LAYOUT).toObject();
+					self->_panelLedCount = self->getHwLedCount(jsonLayout);
+					propertiesDetails.insert("ledCount", self->_panelLedCount);
+				}
+				QJsonObject properties;
+				properties.insert("properties", propertiesDetails);
+				callback(properties);
+			});
+		});
+}
+
 void LedDeviceNanoleaf::identify(const QJsonObject& params)
 {
 	_hostName = params[CONFIG_HOST].toString("");
@@ -510,6 +608,49 @@ void LedDeviceNanoleaf::identify(const QJsonObject& params)
 	{
 		Warning(_log, "%s identification failed with error: '%s'", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(response.getErrorReason()));
 	}
+}
+
+void LedDeviceNanoleaf::identifyAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceVoidCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_apiPort = API_DEFAULT_PORT;
+	_authToken = params[CONFIG_AUTH_TOKEN].toString("");
+
+	Info(_log, "Identify %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(_hostName));
+
+	QPointer<LedDeviceNanoleaf> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[self, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int resolvedPort) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			self->_apiPort = resolvedPort;
+			if (!self->openRestAPI())
+			{
+				callback();
+				return;
+			}
+
+			self->_restApi->setPath(API_IDENTIFY);
+			self->_restApi->putAsync(QString(), context, [self, context, callback](const httpResponse& response) {
+				if (self.isNull() || context.isNull())
+				{
+					return;
+				}
+				if (response.error())
+				{
+					Warning(self->_log, "%s identification failed with error: '%s'", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(response.getErrorReason()));
+				}
+				callback();
+			});
+		});
 }
 
 QJsonObject LedDeviceNanoleaf::addAuthorization(const QJsonObject& params)
@@ -535,6 +676,51 @@ QJsonObject LedDeviceNanoleaf::addAuthorization(const QJsonObject& params)
 
 	Debug(_log, "Generated user authorization token: \"%s\"", QSTRING_CSTR(response.getBody().object().value("auth_token").toString()));
 	return response.getBody().object();
+}
+
+void LedDeviceNanoleaf::addAuthorizationAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_apiPort = API_DEFAULT_PORT;
+
+	Info(_log, "Generate user authorization token for %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(_hostName));
+
+	QPointer<LedDeviceNanoleaf> self(this);
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[self, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int resolvedPort) {
+			if (self.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			self->_apiPort = resolvedPort;
+			if (!self->openRestAPI())
+			{
+				callback({});
+				return;
+			}
+
+			self->_restApi->setBasePath(QString(API_BASE_PATH).arg(API_ADD_USER));
+			self->_restApi->postAsync(QString(), context, [self, context, callback](const httpResponse& response) {
+				if (self.isNull() || context.isNull())
+				{
+					return;
+				}
+				if (response.error())
+				{
+					Warning(self->_log, "%s generating user authorization token failed with error: '%s'", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(response.getErrorReason()));
+					callback({});
+					return;
+				}
+				Debug(self->_log, "Generated user authorization token: \"%s\"", QSTRING_CSTR(response.getBody().object().value("auth_token").toString()));
+				callback(response.getBody().object());
+			});
+		});
 }
 
 bool LedDeviceNanoleaf::powerOn()

@@ -558,6 +558,40 @@ QJsonObject LedDeviceWled::discover(const QJsonObject& /*params*/)
 	return devicesDiscovered;
 }
 
+void LedDeviceWled::discoverAsync(const QJsonObject& /*params*/, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+#ifdef ENABLE_MDNS
+	QPointer<QObject> selfGuard(this);
+	QString const activeDeviceType = _activeDeviceType;
+	MdnsBrowser::getInstance()->discoverServicesAsync(
+		MdnsServiceRegister::getServiceType(activeDeviceType),
+		MdnsServiceRegister::getServiceNameFilter(activeDeviceType),
+		DEFAULT_DISCOVER_TIMEOUT,
+		context,
+		[selfGuard, activeDeviceType, context, callback = std::move(callback)](QJsonArray deviceList) {
+			if (selfGuard.isNull() || context.isNull())
+			{
+				return;
+			}
+			QJsonObject devicesDiscovered;
+			devicesDiscovered.insert("ledDeviceType", activeDeviceType);
+			devicesDiscovered.insert("discoveryMethod", QStringLiteral("mDNS"));
+			devicesDiscovered.insert("devices", deviceList);
+			callback(devicesDiscovered);
+		});
+#else
+	QJsonObject devicesDiscovered;
+	devicesDiscovered.insert("ledDeviceType", _activeDeviceType);
+	devicesDiscovered.insert("devices", QJsonArray{});
+	callback(devicesDiscovered);
+#endif
+}
+
 QJsonObject LedDeviceWled::getProperties(const QJsonObject& params)
 {
 	_hostName = params[CONFIG_HOST].toString("");
@@ -600,6 +634,62 @@ QJsonObject LedDeviceWled::getProperties(const QJsonObject& params)
 	return properties;
 }
 
+void LedDeviceWled::getPropertiesAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_apiPort = API_DEFAULT_PORT;
+	QString const filter = params["filter"].toString("");
+
+	Info(_log, "Get properties for %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(_hostName));
+
+	QPointer<QObject> selfGuard(this);
+	LedDeviceWled* self = this;
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[selfGuard, self, filter, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int resolvedPort) {
+			if (selfGuard.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			self->_apiPort = resolvedPort;
+			if (!self->openRestAPI())
+			{
+				callback({});
+				return;
+			}
+
+			self->_restApi->setPath(filter);
+			self->_restApi->getAsync(context, [selfGuard, self, context, callback](const httpResponse& response) {
+				if (selfGuard.isNull() || context.isNull())
+				{
+					return;
+				}
+				QJsonObject properties;
+				if (response.error())
+				{
+					Warning(self->_log, "%s get properties failed with error: '%s'", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(response.getErrorReason()));
+				}
+				else
+				{
+					QJsonObject propertiesDetails = response.getBody().object();
+					self->_wledInfo = propertiesDetails.value(API_PATH_INFO).toObject();
+					self->_currentVersion.setVersion(self->_wledInfo.value(INFO_VER).toString().toStdString());
+					QJsonObject maxLedNumberInfo;
+					maxLedNumberInfo.insert("rgb", UdpRaw::MAX_LED_NUM_RGB);
+					maxLedNumberInfo.insert("rgbw", UdpRaw::MAX_LED_NUM_RGBW);
+					propertiesDetails.insert("maxLedCount", maxLedNumberInfo);
+					properties.insert("properties", propertiesDetails);
+				}
+				callback(properties);
+			});
+		});
+}
+
 void LedDeviceWled::identify(const QJsonObject& params)
 {
 	_hostName = params[CONFIG_HOST].toString("");
@@ -637,6 +727,125 @@ void LedDeviceWled::identify(const QJsonObject& params)
 	wait(DEFAULT_IDENTIFY_TIME);
 
 	restoreState();
+}
+
+void LedDeviceWled::identifyAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceVoidCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	_hostName = params[CONFIG_HOST].toString("");
+	_apiPort = API_DEFAULT_PORT;
+	_streamSegmentId = params[CONFIG_STREAM_SEGMENT_ID].toInt(0);
+
+	Info(_log, "Identify %s, hostname (%s)", QSTRING_CSTR(_activeDeviceType), QSTRING_CSTR(_hostName));
+
+	QPointer<QObject> selfGuard(this);
+	LedDeviceWled* self = this;
+	NetUtils::convertMdnsToIpAsync(_log, _hostName, _apiPort, QAbstractSocket::AnyIPProtocol, context,
+		[selfGuard, self, context, callback = std::move(callback)](bool /*ok*/, const QString& resolvedHost, int resolvedPort) {
+			if (selfGuard.isNull() || context.isNull())
+			{
+				return;
+			}
+			self->_hostName = resolvedHost;
+			self->_apiPort = resolvedPort;
+			if (!self->openRestAPI())
+			{
+				callback();
+				return;
+			}
+
+			self->_isRestoreOrigState = true;
+			self->_restApi->clearPath();
+			self->_restApi->getAsync(context, [selfGuard, self, context, callback](const httpResponse& storeResponse) {
+				if (selfGuard.isNull() || context.isNull())
+				{
+					return;
+				}
+				if (!storeResponse.error())
+				{
+					self->_originalStateProperties = storeResponse.getBody().object().value(API_PATH_STATE).toObject();
+					QJsonObject udpn = self->_originalStateProperties.value(STATE_UDPN).toObject();
+					if (!udpn.isEmpty())
+					{
+						self->_originalStateUdpnSend = udpn[STATE_UDPN_SEND].toBool(false);
+						self->_originalStateUdpnRecv = udpn[STATE_UDPN_RECV].toBool(true);
+					}
+					self->_wledInfo = storeResponse.getBody().object().value(API_PATH_INFO).toObject();
+					self->_currentVersion.setVersion(self->_wledInfo.value(INFO_VER).toString().toStdString());
+				}
+
+				QJsonObject cmd;
+				cmd.insert(STATE_ON, true);
+				cmd.insert(STATE_LOR, 1);
+				QJsonObject segment = self->getSegmentObject(self->_streamSegmentId, true, BRI_MAX);
+				segment.insert(STATE_SEG_FX, 25);
+				segment.insert(STATE_SEG_SX, 128);
+				QJsonArray segments;
+				segments.append(segment);
+				cmd.insert(STATE_SEG, segments);
+
+				self->_restApi->setPath(API_PATH_STATE);
+				self->_restApi->putAsync(cmd, context, [selfGuard, self, context, callback](const httpResponse& response) {
+					if (selfGuard.isNull() || context.isNull())
+					{
+						return;
+					}
+					if (response.error())
+					{
+						Warning(self->_log, "%s Identify failed with error: '%s'", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(response.getErrorReason()));
+					}
+
+					QTimer::singleShot(DEFAULT_IDENTIFY_TIME, context.data(), [selfGuard, self, context, callback]() {
+						if (selfGuard.isNull() || context.isNull())
+						{
+							return;
+						}
+						if (!self->_isRestoreOrigState)
+						{
+							callback();
+							return;
+						}
+						self->_restApi->setPath(API_PATH_STATE);
+						if (self->_isStreamToSegment)
+						{
+							const QJsonArray propertiesSegments = self->_originalStateProperties[STATE_SEG].toArray();
+							QJsonArray segs;
+							for (const auto& segmentItem : propertiesSegments)
+							{
+								QJsonObject segmentObj = segmentItem.toObject();
+								if (segmentObj.value(STATE_SEG_ID).toInt() == self->_streamSegmentId)
+								{
+									segmentObj[STATE_ON] = self->_isStayOnAfterStreaming;
+								}
+								segs.append(segmentObj);
+							}
+							self->_originalStateProperties[STATE_SEG] = segs;
+						}
+						self->_originalStateProperties[STATE_LIVE] = false;
+						self->_originalStateProperties[STATE_TRANSITIONTIME_CURRENTCALL] = 0;
+						if (self->_isStayOnAfterStreaming)
+						{
+							self->_originalStateProperties[STATE_ON] = true;
+						}
+						self->_restApi->putAsync(self->_originalStateProperties, context, [selfGuard, self, context, callback](const httpResponse& restoreResponse) {
+							if (selfGuard.isNull() || context.isNull())
+							{
+								return;
+							}
+							if (restoreResponse.error())
+							{
+								Warning(self->_log, "%s restoring state failed with error: '%s'", QSTRING_CSTR(self->_activeDeviceType), QSTRING_CSTR(restoreResponse.getErrorReason()));
+							}
+							callback();
+						});
+					});
+				});
+			});
+		});
 }
 
 int LedDeviceWled::write(const QVector<ColorRgb> &ledValues)

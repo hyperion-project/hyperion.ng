@@ -214,9 +214,53 @@ httpResponse ProviderRestApi::deleteResource(const QUrl& url)
 	return executeOperation(QNetworkAccessManager::DeleteOperation, url);
 }
 
-httpResponse ProviderRestApi::executeOperation(QNetworkAccessManager::Operation operation, const QUrl& url, const QByteArray& body)
+void ProviderRestApi::getAsync(const QPointer<QObject>& context, ResponseCallback callback)
 {
-	// Perform request
+	getAsync(getUrl(), context, std::move(callback));
+}
+
+void ProviderRestApi::getAsync(const QUrl& url, const QPointer<QObject>& context, ResponseCallback callback)
+{
+	executeOperationAsync(QNetworkAccessManager::GetOperation, url, {}, context, std::move(callback));
+}
+
+void ProviderRestApi::putAsync(const QJsonObject& body, const QPointer<QObject>& context, ResponseCallback callback)
+{
+	putAsync(getUrl(), QJsonDocument(body).toJson(QJsonDocument::Compact), context, std::move(callback));
+}
+
+void ProviderRestApi::putAsync(const QString& body, const QPointer<QObject>& context, ResponseCallback callback)
+{
+	putAsync(getUrl(), body.toUtf8(), context, std::move(callback));
+}
+
+void ProviderRestApi::putAsync(const QUrl& url, const QByteArray& body, const QPointer<QObject>& context, ResponseCallback callback)
+{
+	executeOperationAsync(QNetworkAccessManager::PutOperation, url, body, context, std::move(callback));
+}
+
+void ProviderRestApi::postAsync(const QJsonObject& body, const QPointer<QObject>& context, ResponseCallback callback)
+{
+	postAsync(getUrl(), QJsonDocument(body).toJson(QJsonDocument::Compact), context, std::move(callback));
+}
+
+void ProviderRestApi::postAsync(const QString& body, const QPointer<QObject>& context, ResponseCallback callback)
+{
+	postAsync(getUrl(), body.toUtf8(), context, std::move(callback));
+}
+
+void ProviderRestApi::postAsync(const QUrl& url, const QByteArray& body, const QPointer<QObject>& context, ResponseCallback callback)
+{
+	executeOperationAsync(QNetworkAccessManager::PostOperation, url, body, context, std::move(callback));
+}
+
+void ProviderRestApi::deleteResourceAsync(const QUrl& url, const QPointer<QObject>& context, ResponseCallback callback)
+{
+	executeOperationAsync(QNetworkAccessManager::DeleteOperation, url, {}, context, std::move(callback));
+}
+
+QNetworkReply* ProviderRestApi::startOperation(QNetworkAccessManager::Operation operation, const QUrl& url, const QByteArray& body, QString& opCode)
+{
 	QNetworkRequest request(_networkRequestHeaders);
 	request.setUrl(url);
 	request.setOriginatingObject(this);
@@ -232,42 +276,27 @@ httpResponse ProviderRestApi::executeOperation(QNetworkAccessManager::Operation 
 	_networkManager->setTransferTimeout(static_cast<int>(_requestTimeout.count()));
 #endif
 
-	QDateTime const start = QDateTime::currentDateTime();
-	QString opCode;
-	QNetworkReply* reply;
-
 	switch (operation) {
 	case QNetworkAccessManager::GetOperation:
 		opCode = "GET";
-		reply = _networkManager->get(request);
-		break;
+		return _networkManager->get(request);
 	case QNetworkAccessManager::PutOperation:
 		opCode = "PUT";
-		reply = _networkManager->put(request, body);
-		break;
+		return _networkManager->put(request, body);
 	case QNetworkAccessManager::PostOperation:
 		opCode = "POST";
-		reply = _networkManager->post(request, body);
-		break;
+		return _networkManager->post(request, body);
 	case QNetworkAccessManager::DeleteOperation:
 		opCode = "DELETE";
-		reply = _networkManager->deleteResource(request);
-		break;
+		return _networkManager->deleteResource(request);
 	default:
 		Error(_log, "Unsupported operation");
-		return httpResponse();
+		return nullptr;
 	}
+}
 
-	// Connect requestFinished signal to quit slot of the loop.
-	QEventLoop loop;
-	QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
-
-#if (QT_VERSION < QT_VERSION_CHECK(5, 15, 0))
-	ReplyTimeout* timeout = ReplyTimeout::set(reply, _requestTimeout.count());
-#endif
-	
-	// Go into the loop until the request is finished.
-	loop.exec();
+httpResponse ProviderRestApi::finishOperation(QNetworkAccessManager::Operation operation, const QUrl& url, const QByteArray& body, const QString& opCode, const QDateTime& start, QNetworkReply* reply) const
+{
 	QDateTime const end = QDateTime::currentDateTime();
 
 	TRACK_SCOPE_SUBCOMPONENT_CATEGORY(restapi_msg_request) << "[" << url.toString() << "]," << opCode << "[" << body << "]";
@@ -284,10 +313,71 @@ httpResponse ProviderRestApi::executeOperation(QNetworkAccessManager::Operation 
 		TRACK_SCOPE_SUBCOMPONENT_CATEGORY(restapi_msg_reply_success) << opCode << "took" << start.msecsTo(end) << "ms, Result [" << static_cast<int>(response.getHttpStatusCode()) << "], Response:" << response.getBody().toJson(QJsonDocument::Compact);
 	}
 
-	// Free space.
 	reply->deleteLater();
-
 	return response;
+}
+
+void ProviderRestApi::executeOperationAsync(QNetworkAccessManager::Operation operation, const QUrl& url, const QByteArray& body, const QPointer<QObject>& context, ResponseCallback callback)
+{
+	if (!callback || context.isNull())
+	{
+		return;
+	}
+
+	QDateTime const start = QDateTime::currentDateTime();
+	QString opCode;
+	QNetworkReply* reply = startOperation(operation, url, body, opCode);
+	if (reply == nullptr)
+	{
+		callback(httpResponse());
+		return;
+	}
+
+#if (QT_VERSION < QT_VERSION_CHECK(5, 15, 0))
+	ReplyTimeout::set(reply, _requestTimeout.count()).release();
+#endif
+
+	QPointer<ProviderRestApi> self(this);
+	QObject::connect(reply, &QNetworkReply::finished, context.data(),
+		[self, reply, operation, url, body, opCode, start, context, callback = std::move(callback)]() mutable {
+			auto cb = std::move(callback);
+			callback = nullptr;
+			if (self.isNull() || context.isNull())
+			{
+				reply->deleteLater();
+				return;
+			}
+			httpResponse const response = self->finishOperation(operation, url, body, opCode, start, reply);
+			// Queue callback delivery so reply->deleteLater() executes before cb drops the last
+			// QSharedPointer<LedDevice> (which owns ProviderRestApi and QNetworkAccessManager).
+			QMetaObject::invokeMethod(context.data(), [cb = std::move(cb), response]() {
+				cb(response);
+			}, Qt::QueuedConnection);
+		});
+}
+
+httpResponse ProviderRestApi::executeOperation(QNetworkAccessManager::Operation operation, const QUrl& url, const QByteArray& body)
+{
+	QDateTime const start = QDateTime::currentDateTime();
+	QString opCode;
+	QNetworkReply* reply = startOperation(operation, url, body, opCode);
+	if (reply == nullptr)
+	{
+		return httpResponse();
+	}
+
+	// Connect requestFinished signal to quit slot of the loop.
+	QEventLoop loop;
+	QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+
+#if (QT_VERSION < QT_VERSION_CHECK(5, 15, 0))
+	ReplyTimeout* timeout = ReplyTimeout::set(reply, _requestTimeout.count());
+#endif
+
+	// Go into the loop until the request is finished.
+	loop.exec();
+
+	return finishOperation(operation, url, body, opCode, start, reply);
 }
 namespace {
 QString getReplyErrorReason(QNetworkReply* const& reply, const httpResponse& response)

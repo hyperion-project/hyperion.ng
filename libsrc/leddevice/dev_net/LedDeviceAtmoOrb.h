@@ -46,6 +46,7 @@ public:
 	/// @return A JSON structure holding a list of devices found
 	///
 	QJsonObject discover(const QJsonObject& params) override;
+	void discoverAsync(const QJsonObject& params, const QPointer<QObject>& context, LedDeviceCallback callback) override;
 
 	///
 	/// @brief Send an update to the AtmoOrb device to identify it.
