@@ -62,4 +62,5 @@ void WebJsonRpc::sendCallbackMessage(QJsonObject obj, QtHttpReply::StatusCode co
 	reply.appendRawData (data);
 	qCDebug(comm_webjsonrpc_send) << "[" << _peerAddress << "] Send message [" << code << "]:" << obj;
 	_httpClientHandler->sendToClientWithReply(&reply);
+	emit replySent();
 }
