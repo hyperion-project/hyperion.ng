@@ -40,7 +40,6 @@
 #include <hyperion/BGEffectHandler.h>
 
 #include <leddevice/LedDeviceWrapper.h>
-#include <boblightserver/BoblightServer.h>
 
 #if defined(ENABLE_EFFECTENGINE)
 #include <effectengine/EffectEngine.h>
@@ -58,6 +57,7 @@ Q_DECLARE_LOGGING_CATEGORY(instance_flow);
 Q_DECLARE_LOGGING_CATEGORY(instance_update);
 
 // Forward class declaration
+class BoblightServer;
 class ImageProcessor;
 class LinearColorSmoothing;
 class Logger;
