@@ -17,9 +17,8 @@
 #include <QHostInfo>
 
 // hyperion util includes
-#include <hyperion/ImageProcessor.h>
 #include "HyperionConfig.h"
-#include <hyperion/Hyperion.h>
+#include <hyperion/IHyperion.h>
 #include <utils/QStringUtils.h>
 #include <hyperion/PriorityMuxer.h>
 
@@ -33,11 +32,10 @@ namespace {
 	const int BOBLIGHT_MAX_PRIORITY = PriorityMuxer::BG_PRIORITY-1;
 } //End of constants
 
-BoblightClientConnection::BoblightClientConnection(const QSharedPointer<Hyperion>& hyperionInstance, QTcpSocket* socket, int priority)
+BoblightClientConnection::BoblightClientConnection(const QSharedPointer<IHyperion>& hyperionInstance, QTcpSocket* socket, int priority)
 	: QObject()
 	, _locale(QLocale::C)
 	, _socket(socket)
-	, _imageProcessorWeak()	
 	, _hyperionWeak(hyperionInstance)
 	, _receiveBuffer()
 	, _priority(priority)
@@ -50,12 +48,11 @@ BoblightClientConnection::BoblightClientConnection(const QSharedPointer<Hyperion
 
 	QString subComponent{ "__" };
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		subComponent = hyperion->property("instance").toString();
 
-		_imageProcessorWeak = hyperion->getImageProcessor();
 		_ledColors.fill(ColorRgb::BLACK, hyperion->getLedCount());
 	}
 	_log = Logger::getInstance("BOBLIGHT", subComponent);
@@ -125,7 +122,7 @@ void BoblightClientConnection::socketClosed()
 {
 	if (_priority >= BOBLIGHT_MIN_PRIORITY && _priority <= BOBLIGHT_MAX_PRIORITY)
 	{
-		QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+		QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 		if (hyperion)
 		{
 			hyperion->clear(_priority);
@@ -141,7 +138,7 @@ void BoblightClientConnection::handleMessage(const QString& message)
 	QStringList messageParts = QStringUtils::split(message, ' ', QStringUtils::SplitBehavior::SkipEmptyParts);
 	if (!messageParts.isEmpty())
 	{
-		QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+		QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 		if (messageParts[0] == "hello")
 		{
 			sendMessage("hello\n");
@@ -426,23 +423,19 @@ void BoblightClientConnection::sendLightMessage()
 {
 	char buffer[256];
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		int n = snprintf(buffer, sizeof(buffer), "lights %d\n", hyperion->getLedCount());
 		sendMessage(QByteArray(buffer, n));
 
-		QSharedPointer<ImageProcessor> const imageProcessor = _imageProcessorWeak.toStrongRef();
-		if (imageProcessor)
-		{
-			double h0, h1, v0, v1;
+		double h0, h1, v0, v1;
 
-			for (int i = 0; i < hyperion->getLedCount(); ++i)
-			{
-				imageProcessor->getScanParameters(i, h0, h1, v0, v1);
-				n = snprintf(buffer, sizeof(buffer), "light %03d scan %f %f %f %f\n", i, 100 * v0, 100 * v1, 100 * h0, 100 * h1);
-				sendMessage(QByteArray(buffer, n));
-			}
+		for (int i = 0; i < hyperion->getLedCount(); ++i)
+		{
+			hyperion->getLedScanParameters(i, h0, h1, v0, v1);
+			n = snprintf(buffer, sizeof(buffer), "light %03d scan %f %f %f %f\n", i, 100 * v0, 100 * v1, 100 * h0, 100 * h1);
+			sendMessage(QByteArray(buffer, n));
 		}
 	}
 }

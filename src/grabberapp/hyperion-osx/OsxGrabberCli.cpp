@@ -4,7 +4,7 @@
 #include <commandline/IntOption.h>
 #include <commandline/Option.h>
 #include <commandline/Parser.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 using namespace commandline;
 

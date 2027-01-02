@@ -85,6 +85,9 @@
 // Define to enable the WS281x-PWM-via-DMA-device using jgarff's library
 #cmakedefine ENABLE_DEV_WS281XPWM
 
+// Define to enable the FTDI devices
+#cmakedefine ENABLE_DEV_FTDI
+
 // Define to enable MDNS
 #cmakedefine ENABLE_MDNS
 

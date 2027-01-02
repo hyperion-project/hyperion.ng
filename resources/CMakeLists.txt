@@ -17,6 +17,6 @@ endforeach()
 configure_file(${CURRENT_SOURCE_DIR}/resources.qrc.in ${CMAKE_BINARY_DIR}/resources.qrc)
 set(Hyperion_RES ${CMAKE_BINARY_DIR}/resources.qrc)
 
-add_library(resources
+add_library(resources STATIC
 	${Hyperion_RES}
 )

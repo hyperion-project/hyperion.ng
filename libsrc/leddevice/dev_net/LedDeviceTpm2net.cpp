@@ -1,5 +1,7 @@
 #include "LedDeviceTpm2net.h"
-#include <utils/NetUtils.h>
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace {
@@ -49,7 +51,7 @@ int LedDeviceTpm2net::open()
 {
 	_isDeviceReady = false;
 	this->setIsRecoverable(true);
-	
+
 	NetUtils::convertMdnsToIp(_log, _hostName);
 	if (ProviderUdp::open() == 0)
 	{

@@ -116,4 +116,3 @@ if(NOT EXISTS "${_dir}")
 endif()
 
 set(PRE_BUILT_DEPS_DIR "${_dir}")
-message(STATUS "Pre-built dependencies: ${PRE_BUILT_DEPS_DIR}")

@@ -6,7 +6,7 @@
 #include <QTcpSocket>
 #include <QTimer>
 
-#include <utils/NetOrigin.h>
+#include <netutils/NetOrigin.h>
 #include <utils/GlobalSignals.h>
 
 Q_LOGGING_CATEGORY(proto_server_flow, "hyperion.proto.server.flow");

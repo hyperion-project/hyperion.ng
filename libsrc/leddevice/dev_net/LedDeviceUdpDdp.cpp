@@ -2,8 +2,10 @@
 
 #include <QtEndian>
 
-#include <utils/NetUtils.h>
 #include <utils/RgbToRgbw.h>
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // DDP header format
 // header is 10 bytes (14 if TIME flag used)
@@ -128,7 +130,7 @@ bool LedDeviceUdpDdp::init(const QJsonObject &deviceConfig)
 	_port = deviceConfig[CONFIG_PORT].toInt(DDP_DEFAULT_PORT);
 
 	Debug(_log, "Hostname/IP       : %s", QSTRING_CSTR(_hostName) );
-	Debug(_log, "Port              : %d", _port );	
+	Debug(_log, "Port              : %d", _port );
 
 	// Initialize white algorithm
 	QString whiteAlgorithmStr = deviceConfig["whiteAlgorithm"].toString("white_off");
@@ -139,7 +141,7 @@ bool LedDeviceUdpDdp::init(const QJsonObject &deviceConfig)
 		this->setInError(errortext);
 		return false;
 	}
-	Debug(_log, "White-Algorithm   : %s", QSTRING_CSTR(whiteAlgorithmStr));	
+	Debug(_log, "White-Algorithm   : %s", QSTRING_CSTR(whiteAlgorithmStr));
 
 	DDP::PixelDataType p;
 	p.customerDefined = true;
@@ -151,7 +153,7 @@ bool LedDeviceUdpDdp::init(const QJsonObject &deviceConfig)
 	else
 	{
 		p.dataType = DDP::LEDDataType::RGBW;
-	}	
+	}
 	p.dataSize = DDP::LEDPixelFormat::Pixel8;
 
 	_ddpData.resize(DDP::HEADER_LEN + DDP::CHANNELS_PER_PACKET);
@@ -166,7 +168,7 @@ bool LedDeviceUdpDdp::init(const QJsonObject &deviceConfig)
 int LedDeviceUdpDdp::open()
 {
 	_isDeviceReady = false;
-	this->setIsRecoverable(true);	
+	this->setIsRecoverable(true);
 
 	if (_hostName.isNull())
 	{

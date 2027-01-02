@@ -1,5 +1,7 @@
 #include "LedDeviceUdpH801.h"
-#include <utils/NetUtils.h>
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace {
@@ -61,7 +63,7 @@ int LedDeviceUdpH801::open()
 {
 	_isDeviceReady = false;
 	this->setIsRecoverable(true);
-	
+
 	NetUtils::convertMdnsToIp(_log, _hostName);
 	if (ProviderUdp::open() == 0)
 	{

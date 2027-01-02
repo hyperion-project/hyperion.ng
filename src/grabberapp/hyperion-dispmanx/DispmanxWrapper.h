@@ -3,7 +3,7 @@
 #include <QTimer>
 
 #include <grabber/dispmanx/DispmanxFrameGrabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 class DispmanxWrapper : public QObject
 {

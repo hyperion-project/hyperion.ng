@@ -1,4 +1,4 @@
-add_library(commandline
+add_library(commandline STATIC
 	${CMAKE_SOURCE_DIR}/include/commandline/BooleanOption.h
 	${CMAKE_SOURCE_DIR}/include/commandline/ColorOption.h
 	${CMAKE_SOURCE_DIR}/include/commandline/ColorsOption.h
@@ -24,6 +24,7 @@ add_library(commandline
 )
 
 target_link_libraries(commandline
-	hyperion
-	Qt${QT_VERSION_MAJOR}::Gui
+	PUBLIC
+		hyperion-utils
+		Qt${QT_VERSION_MAJOR}::Gui
 )

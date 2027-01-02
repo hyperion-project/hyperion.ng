@@ -4,6 +4,7 @@
 #include <hyperion/Hyperion.h>
 #include <db/InstanceTable.h>
 #include <utils/MemoryTracker.h>
+#include <events/EventHandler.h>
 
 // qt
 #include <QThread>
@@ -20,6 +21,8 @@ HyperionIManager::HyperionIManager(QObject* parent)
 	qRegisterMetaType<InstanceState>("InstanceState");
 
 	_instanceTable->createInitialInstance();
+
+	QObject::connect(EventHandler::getInstance().data(), &EventHandler::signalEvent, this, &HyperionIManager::handleEvent);
 }
 
 HyperionIManager::~HyperionIManager()

@@ -14,7 +14,7 @@
 #include <atomic>
 #include <QScopedPointer>
 
-class Hyperion;
+class IHyperion;
 class Logger;
 
 class Effect : public QThread
@@ -25,7 +25,7 @@ public:
 
 	friend class EffectModule;
 
-	Effect(const QSharedPointer<Hyperion>& hyperionInstance
+	Effect(const QSharedPointer<IHyperion>& hyperionInstance
 		, int priority
 		, int timeout
 		, const QString& script
@@ -86,7 +86,7 @@ private:
 	void addImage();
 
 	/// Hyperion instance pointer
-	QWeakPointer<Hyperion> _hyperionWeak;
+	QWeakPointer<IHyperion> _hyperionWeak;
 
 	const int _priority;
 

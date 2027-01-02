@@ -16,11 +16,7 @@ inputs:
     required: false
   packages_dir:
     description: Directory containing the built packages
-    default: deploy
-    required: false
-  package_type:
-    description: Package extension (default - deb on Linux, exe on Windows, dmg on macOS)
-    default: ''
+    default: build
     required: false
   timeout:
     description: Maximum time in seconds to wait for the web UI to respond
@@ -44,7 +40,7 @@ runs:
     - name: 🧪 Start container
       if: runner.os == 'Linux'
       shell: bash
-      run: docker compose --env-file "$RUNNER_TEMP/test-package.env" -f "${{ github.action_path }}/compose.yml" up -d
+      run: docker compose --env-file "$RUNNER_TEMP/test-package.env" -f "${{ github.action_path }}/compose.yml" up -d --quiet-pull
 
     - name: 🧪 Test WebUI
       if: runner.os == 'Linux'
@@ -84,9 +80,8 @@ runs:
       run: |
         log="$RUNNER_TEMP/install.log"
         if [ "$RUNNER_OS" = "Windows" ]; then
-          ext="${{ inputs.package_type }}"; ext="${ext:-exe}"
-          pkg=$(ls "${{ inputs.packages_dir }}"/*."$ext" | head -n 1)
-          [ -n "$pkg" ] || { echo "::error::No *.$ext found in ${{ inputs.packages_dir }}"; exit 1; }
+          pkg=$(ls "${{ inputs.packages_dir }}"/*.exe | head -n 1)
+          [ -n "$pkg" ] || { echo "::error::No *.exe found in ${{ inputs.packages_dir }}"; exit 1; }
           PKG="$(cygpath -w "$pkg")" LOG="$(cygpath -w "$log")" powershell -NoProfile -Command '
             $p = Start-Process $env:PKG -Wait -PassThru -ArgumentList @(
               "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-",
@@ -94,8 +89,8 @@ runs:
             exit $p.ExitCode' \
             || { echo "::error::Installer failed"; tail -n 50 "$log" 2>/dev/null || true; exit 1; }
         else
-          ext="${{ inputs.package_type }}"; ext="${ext:-dmg}"
-          pkg=$(ls "${{ inputs.packages_dir }}"/*."$ext" | head -n 1)
+          pkg=$(ls "${{ inputs.packages_dir }}"/*.dmg | head -n 1)
+          [ -n "$pkg" ] || { echo "::error::No *.dmg found in ${{ inputs.packages_dir }}"; exit 1; }
           {
             printf 'Y\n' | hdiutil attach "$pkg" -mountpoint /Volumes/hyperion-test -nobrowse
             ls -la /Volumes/hyperion-test

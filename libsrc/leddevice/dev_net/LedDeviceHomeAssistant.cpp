@@ -4,8 +4,10 @@
 #include <algorithm>
 
 #include <ssdp/SSDPDiscover.h>
-#include <utils/NetUtils.h>
 #include <utils/ColorRgb.h>
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace {
@@ -191,14 +193,14 @@ int LedDeviceHomeAssistant::open()
 	{
 		return -1;
 	}
-	
+
 	// Read LedDevice configuration and validate against device configuration
 	if (initLedsConfiguration())
 	{
 		// Everything is OK, device is ready
 		_isDeviceReady = true;
 	}
-	
+
 	return _isDeviceReady ? 0 : -1;
 }
 
@@ -303,7 +305,7 @@ QJsonObject LedDeviceHomeAssistant::getProperties(const QJsonObject& params)
 		propertiesDetails.insert("ledCount", 1);
 	}
 	properties.insert("properties", propertiesDetails);
-	
+
 	return properties;
 }
 

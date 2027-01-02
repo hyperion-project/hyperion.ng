@@ -21,6 +21,7 @@ endif()
 
 add_subdirectory(leddevice)
 add_subdirectory(utils)
+add_subdirectory(netutils)
 add_subdirectory(grabber)
 add_subdirectory(webserver)
 add_subdirectory(db)

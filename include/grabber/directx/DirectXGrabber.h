@@ -8,8 +8,8 @@
 
 // Hyperion-utils includes
 #include <utils/ColorRgb.h>
-#include <hyperion/GrabberWrapper.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/GrabberWrapper.h>
+#include <grabber/base/Grabber.h>
 
 // qt includes
 #include <QJsonObject>

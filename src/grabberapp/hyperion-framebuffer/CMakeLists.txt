@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10.0)
-project(hyperion-framebuffer)
+project(hyperion-framebuffer VERSION ${PROJECT_VERSION})
 
 add_executable(${PROJECT_NAME}
 	FramebufferWrapper.h
@@ -15,20 +15,22 @@ add_executable(${PROJECT_NAME}
 target_include_directories(${PROJECT_NAME} PRIVATE ${GRABBERAPP_INCLUDE_DIR})
 
 target_link_libraries(${PROJECT_NAME}
-	commandline
-	flatbufconnect
-	framebuffer-grabber
-	Qt${QT_VERSION_MAJOR}::Widgets
+	PRIVATE
+		commandline
+		flatbufconnect
+		framebuffer-grabber
+		Qt${QT_VERSION_MAJOR}::Widgets
 )
 
 if(ENABLE_MDNS)
-	target_link_libraries(${PROJECT_NAME} mdns)
+	target_link_libraries(${PROJECT_NAME} PRIVATE mdns)
 else()
-	target_link_libraries(${PROJECT_NAME} ssdp)
+	target_link_libraries(${PROJECT_NAME} PRIVATE ssdp)
 endif()
 
 target_link_libraries(${PROJECT_NAME}
-	hyperion-utils
+	PRIVATE
+		hyperion-utils
 )
 
 install(TARGETS ${PROJECT_NAME} DESTINATION "share/hyperion/bin" COMPONENT "hyperion_framebuffer" OPTIONAL)

@@ -7,7 +7,7 @@ endforeach()
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/EffectEngine.qrc.in ${CMAKE_BINARY_DIR}/EffectEngine.qrc)
 
-add_library(effectengine
+add_library(effectengine STATIC
 	${CMAKE_BINARY_DIR}/EffectEngine.qrc
 	${CMAKE_SOURCE_DIR}/include/effectengine/ActiveEffectDefinition.h
 	${CMAKE_SOURCE_DIR}/include/effectengine/Effect.h
@@ -24,10 +24,13 @@ add_library(effectengine
 )
 
 target_link_libraries(effectengine
-	python
-	hyperion
-	Qt${QT_VERSION_MAJOR}::Core
-	Qt${QT_VERSION_MAJOR}::Gui
+	PUBLIC
+		python
+		hyperion-interface
+		Qt${QT_VERSION_MAJOR}::Core
+		Qt${QT_VERSION_MAJOR}::Gui
+	PRIVATE
+		Qt${QT_VERSION_MAJOR}::Network
 )
 
 if(NOT CMAKE_VERSION VERSION_LESS "3.15")

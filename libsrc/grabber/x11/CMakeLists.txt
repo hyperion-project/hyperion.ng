@@ -1,6 +1,6 @@
 find_package(X11 REQUIRED)
 
-add_library(x11-grabber
+add_library(x11-grabber STATIC
 	${CMAKE_SOURCE_DIR}/include/grabber/x11/X11Grabber.h
 	${CMAKE_SOURCE_DIR}/include/grabber/x11/X11Wrapper.h
 	${CMAKE_SOURCE_DIR}/libsrc/grabber/x11/X11Grabber.cpp
@@ -8,10 +8,11 @@ add_library(x11-grabber
 )
 
 target_link_libraries(x11-grabber
-	hyperion
-	${X11_LIBRARIES}
-	${X11_Xrandr_LIB}
-	${X11_Xrender_LIB}
+	PUBLIC
+		grabber-base
+		${X11_LIBRARIES}
+		${X11_Xrandr_LIB}
+		${X11_Xrender_LIB}
 )
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")

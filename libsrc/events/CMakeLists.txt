@@ -1,4 +1,4 @@
-add_library(events
+add_library(events STATIC
 	${CMAKE_SOURCE_DIR}/include/events/EventEnum.h
 	${CMAKE_SOURCE_DIR}/include/events/EventHandler.h
 	${CMAKE_SOURCE_DIR}/include/events/OsEventHandler.h
@@ -11,17 +11,18 @@ add_library(events
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
 	find_package(Qt${QT_VERSION_MAJOR} COMPONENTS DBus QUIET)
 	if(Qt${QT_VERSION_MAJOR}DBus_FOUND)
-		target_link_libraries(events Qt${QT_VERSION_MAJOR}::DBus)
+		target_link_libraries(events PRIVATE Qt${QT_VERSION_MAJOR}::DBus)
 		target_compile_definitions(events PRIVATE HYPERION_HAS_DBUS)
 	endif()
 endif()
 
 target_link_libraries(events
-	hyperion-utils
-	Qt${QT_VERSION_MAJOR}::Widgets
+	PUBLIC
+		hyperion-utils
+		Qt${QT_VERSION_MAJOR}::Widgets
 )
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
 	set_source_files_properties(OsEventHandler.cpp PROPERTIES COMPILE_FLAGS "-x objective-c++")
-	target_link_libraries(events "-framework AppKit")
+	target_link_libraries(events PRIVATE "-framework AppKit")
 endif()

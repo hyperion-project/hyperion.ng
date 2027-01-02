@@ -11,7 +11,7 @@
 #include <commandline/Option.h>
 #include <commandline/Parser.h>
 #include <commandline/SwitchOption.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 #include <grabber/video/v4l2/V4L2Grabber.h>
 
 using namespace commandline;

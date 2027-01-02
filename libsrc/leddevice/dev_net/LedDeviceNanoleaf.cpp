@@ -11,8 +11,10 @@
 #include <QtEndian>
 
 #include <ssdp/SSDPDiscover.h>
-#include <utils/NetUtils.h>
 #include <utils/QStringUtils.h>
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace {
@@ -273,7 +275,7 @@ bool LedDeviceNanoleaf::initLedsConfiguration()
 			panelMap[panelY][panelX];
 			panelMap[panelY][panelX].push_back(panelId);
 			if (panelMap[panelY][panelX].size() > 1) {
-				qCDebug(leddevice_config) << QString("Use  Panel [%1] (%2,%3) - Type: [%4] (Overlapping %5 other Panels)").arg(panelId).arg(panelX).arg(panelY).arg(panelshapeType).arg(panelMap[panelY][panelX].size() - 1);	
+				qCDebug(leddevice_config) << QString("Use  Panel [%1] (%2,%3) - Type: [%4] (Overlapping %5 other Panels)").arg(panelId).arg(panelX).arg(panelY).arg(panelshapeType).arg(panelMap[panelY][panelX].size() - 1);
 			} else {
 				qCDebug(leddevice_config) << QString("Use  Panel [%1] (%2,%3) - Type: [%4]").arg(panelId).arg(panelX).arg(panelY).arg(panelshapeType);
 			}
@@ -484,7 +486,7 @@ QJsonObject LedDeviceNanoleaf::getProperties(const QJsonObject& params)
 		propertiesDetails.insert("ledCount", getHwLedCount(jsonLayout));
 	}
 	properties.insert("properties", propertiesDetails);
-	
+
 	return properties;
 }
 
@@ -770,7 +772,7 @@ bool LedDeviceNanoleaf::changeToExternalControlMode()
 bool LedDeviceNanoleaf::changeToExternalControlMode(QJsonDocument& resp)
 {
 	Debug(_log, "Set Nanoleaf to External Control (UDP) streaming mode");
-	
+
 	//Enable UDP Mode v2
 	_extControlVersion = EXTCONTROLVERSIONS::V2;
 

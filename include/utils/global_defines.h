@@ -8,6 +8,12 @@
 #include <QtGlobal>
 
 #define QSTRING_CSTR(str) str.toUtf8().constData()
+
+#ifndef STRINGIFY
+#define STRINGIFY2(x) #x
+#define STRINGIFY(x) STRINGIFY2(x)
+#endif
+
 using QIntList = QList<int>;
 
 constexpr double DOUBLE_UINT8_MAX_SQUARED = static_cast<double>(UINT8_MAX) * UINT8_MAX;

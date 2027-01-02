@@ -4,7 +4,7 @@
 #include <QTimer>
 
 #include <grabber/framebuffer/FramebufferFrameGrabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 class FramebufferWrapper : public QObject
 {

@@ -3,7 +3,7 @@
 // Utils includes
 #include <utils/Image.h>
 #include <utils/ColorRgba.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 
 // dynamic linking
 #include <dlfcn.h>
@@ -79,9 +79,9 @@ public:
 	///@brief Set new width and height for dispmanx, overwrite Grabber.h impl
 	bool setWidthHeight(int width, int height) override;
 
-	QSize getScreenSize() const override;	
+	QSize getScreenSize() const override;
 	QSize getScreenSize(int display) const;
-		
+
 	///
 	/// @brief Discover DispmanX screens available (for configuration).
 	///

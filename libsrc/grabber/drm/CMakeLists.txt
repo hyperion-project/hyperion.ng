@@ -1,6 +1,6 @@
 find_package(LibDRM 2.4.101 REQUIRED)
 
-add_library(drm-grabber
+add_library(drm-grabber STATIC
 	${CMAKE_SOURCE_DIR}/include/grabber/drm/DRMFrameGrabber.h
 	${CMAKE_SOURCE_DIR}/include/grabber/drm/DRMWrapper.h
 	${CMAKE_SOURCE_DIR}/libsrc/grabber/drm/DRMFrameGrabber.cpp
@@ -9,11 +9,13 @@ add_library(drm-grabber
 
 target_include_directories(drm-grabber
 	PUBLIC
-	${LIBDRM_INCLUDE_DIRS}
+		${LIBDRM_INCLUDE_DIRS}
 )
 
 target_link_libraries(drm-grabber
-	hyperion
-	${LIBDRM_LIBRARIES}
+	PUBLIC
+		grabber-base
+	PRIVATE
+		${LIBDRM_LIBRARIES}
 )
 

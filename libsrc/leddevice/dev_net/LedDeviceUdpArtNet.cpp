@@ -9,7 +9,8 @@
 #include <QtEndian>
 #include <QHostInfo>
 
-#include <utils/NetUtils.h>
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace {

@@ -5,7 +5,7 @@
 
 // Hyperion-X11 includes
 #include <grabber/x11/X11Grabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 class X11Wrapper : public QObject
 {

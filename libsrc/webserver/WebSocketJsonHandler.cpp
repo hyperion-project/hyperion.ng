@@ -3,7 +3,7 @@
 #include <api/JsonAPI.h>
 #include <api/JsonCallbacks.h>
 #include <utils/JsonUtils.h>
-#include <utils/NetOrigin.h>
+#include <netutils/NetOrigin.h>
 #include <hyperion/AuthManager.h>
 
 Q_LOGGING_CATEGORY(comm_websocket_track, "hyperion.comm.websocket.track");

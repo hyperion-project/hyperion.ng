@@ -8,13 +8,13 @@
 // Utility includes
 #include <utils/Logger.h>
 #include <HyperionConfig.h>
-#include <hyperion/AuthManager.h>
 
 Q_LOGGING_CATEGORY(mdns_provider, "hyperion.mdns.provider")
 
-MdnsProvider::MdnsProvider(QObject* parent)
+MdnsProvider::MdnsProvider(const QString& serviceId, QObject* parent)
 	: QObject(parent)
 	, _log(Logger::getInstance("MDNS"))
+	, _serviceId(serviceId.toUtf8())
 	, _server(nullptr)
 	, _hostname(nullptr)
 {
@@ -85,12 +85,7 @@ void MdnsProvider::publishService(const QString& serviceType, quint16 servicePor
 	}
 	service.setName(name);
 
-	QByteArray uuid;
-	if (auto auth = AuthManager::getInstanceWeak().toStrongRef())
-	{
-		uuid = auth->getID().toUtf8();
-	}
-	const QMap<QByteArray, QByteArray> attributes = {{"id", uuid}, {"version", HYPERION_VERSION}};
+	const QMap<QByteArray, QByteArray> attributes = {{"id", _serviceId}, {"version", HYPERION_VERSION}};
 	service.setAttributes(attributes);
 
 	qCDebug(mdns_provider) << "Successfully published mDNS serviceType:" << service.type() << ", name:" << service.name() << ", port:" << service.port();

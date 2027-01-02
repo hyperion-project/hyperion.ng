@@ -16,8 +16,8 @@
 #include <QStringList>
 
 // util includes
-#include <hyperion/Grabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/Grabber.h>
+#include <grabber/base/GrabberWrapper.h>
 #include <utils/Components.h>
 #include <utils/PixelFormat.h>
 #include <utils/VideoStandard.h>

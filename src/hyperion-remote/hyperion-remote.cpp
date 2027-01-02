@@ -18,7 +18,8 @@
 #include "HyperionConfig.h"
 #include <commandline/Parser.h>
 
-#include <utils/NetUtils.h>
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // hyperion-remote include
 #include "JsonConnection.h"

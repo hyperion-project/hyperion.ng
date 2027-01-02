@@ -2,7 +2,7 @@
 
 #include <QString>
 
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 #include <utils/PixelFormat.h>
 #include <utils/VideoStandard.h>
 

@@ -30,13 +30,14 @@
 #include <mdns/MdnsBrowser.h>
 #endif
 #include <db/SettingsTable.h>
+#include <functional>
 #include <hyperion/PriorityMuxer.h>
 
 Q_DECLARE_LOGGING_CATEGORY(forwarder_flow);
 Q_DECLARE_LOGGING_CATEGORY(forwarder_write);
 
 // Forward declaration
-class Hyperion;
+class IHyperion;
 class QTcpSocket;
 class FlatBufferConnection;
 class MessageForwarderFlatbufferClientsHelper;
@@ -74,7 +75,10 @@ class MessageForwarder : public QObject
 {
 	Q_OBJECT
 public:
-	explicit MessageForwarder(const QJsonDocument& config);
+	/// Resolves a running Hyperion instance by its index (returns a null pointer if the instance is not running)
+	using InstanceProvider = std::function<QSharedPointer<IHyperion>(quint8)>;
+
+	explicit MessageForwarder(const QJsonDocument& config, InstanceProvider instanceProvider);
 	~MessageForwarder() override;
 
 	void addJsonTarget(const QJsonObject& targetConfig);
@@ -164,7 +168,10 @@ private:
 
 	/// Hyperion instance forwarded
 	///  Hyperion instance
-	QWeakPointer<Hyperion> _hyperionWeak;
+	QWeakPointer<IHyperion> _hyperionWeak;
+
+	/// Provider to resolve the instance to be forwarded
+	InstanceProvider _instanceProvider;
 
 	/// Muxer instance
 	QWeakPointer<PriorityMuxer> _muxerWeak;

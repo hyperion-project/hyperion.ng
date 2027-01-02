@@ -5,9 +5,10 @@
 
 #include <utils/QStringUtils.h>
 #include <utils/WaitTime.h>
-
-#include <utils/NetUtils.h>
 #include <utils/version.hpp>
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace {
@@ -197,7 +198,7 @@ int LedDeviceWled::open()
 	{
 		return -1;
 	}
-	
+
 	if (_isStreamDDP)
 	{
 		if (LedDeviceUdpDdp::open() == 0)
@@ -214,7 +215,7 @@ int LedDeviceWled::open()
 			_isDeviceReady = true;
 		}
 	}
-	
+
 	return _isDeviceReady ? 0 : -1;
 }
 

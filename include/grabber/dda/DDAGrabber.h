@@ -3,7 +3,7 @@
 #include <QObject>
 #include <QJsonObject>
 
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 #include <utils/ColorRgb.h>
 
 #include <d3d11.h>

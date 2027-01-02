@@ -2,7 +2,7 @@
 
 #include <hyperion/Hyperion.h>
 
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 using namespace hyperion;
 
@@ -118,7 +118,7 @@ void ComponentRegister::handleCompStateChangeRequest(hyperion::Components comps,
 
 void ComponentRegister::handleCompStateChangeRequestAll(bool isActive, const ComponentList& excludeList)
 {
-	TRACK_SCOPE_SUBCOMPONENT() << "Set all components to" << (isActive ? "ENABLED" : "DISABLED") << "with exclusions:" << [&excludeList]() 
+	TRACK_SCOPE_SUBCOMPONENT() << "Set all components to" << (isActive ? "ENABLED" : "DISABLED") << "with exclusions:" << [&excludeList]()
 	{
 		QStringList exclNames;
 		for (const auto& comp : excludeList)
@@ -132,7 +132,7 @@ void ComponentRegister::handleCompStateChangeRequestAll(bool isActive, const Com
 	{
 		return;
 	}
-	
+
 	_inProgress = true;
 	if(!isActive)
 	{

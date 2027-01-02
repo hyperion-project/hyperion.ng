@@ -45,7 +45,7 @@ public:
 	/// Constructor
 	///
 	///@ param The parent Logger
-	/// @param localConnection Is this a local network connection? Use utils/NetOrigin to check that
+	/// @param localConnection Is this a local network connection? Use netutils/NetOrigin to check that
 	/// @param parent          Parent QObject
 	///
 	API(QSharedPointer<Logger> log, bool localConnection, QObject *parent);

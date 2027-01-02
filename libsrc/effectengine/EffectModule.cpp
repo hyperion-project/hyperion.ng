@@ -6,7 +6,7 @@
 #include <effectengine/EffectDefinition.h>
 
 // hyperion
-#include <hyperion/Hyperion.h>
+#include <hyperion/IHyperion.h>
 #include <utils/Logger.h>
 
 // qt

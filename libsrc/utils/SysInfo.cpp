@@ -1,11 +1,8 @@
 #include "HyperionConfig.h"
 
-#if defined(ENABLE_EFFECTENGINE)
-#include <python/PythonCompat.h>
-#endif
-
 #include "utils/SysInfo.h"
 #include "utils/FileUtils.h"
+#include "utils/global_defines.h"
 
 #include <QHostInfo>
 #include <QSysInfo>
@@ -38,8 +35,8 @@ SysInfo::SysInfo()
 	_sysinfo.isUserAdmin = isUserAdmin();
 	getCPUInfo();
 	_sysinfo.qtVersion = QT_VERSION_STR;
-#if defined(ENABLE_EFFECTENGINE)
-	_sysinfo.pyVersion = PY_VERSION;
+#if defined(ENABLE_EFFECTENGINE) && defined(HYPERION_PY_VERSION)
+	_sysinfo.pyVersion = STRINGIFY(HYPERION_PY_VERSION);
 #endif
 }
 

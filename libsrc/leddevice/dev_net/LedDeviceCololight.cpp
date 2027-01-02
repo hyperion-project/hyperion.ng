@@ -8,7 +8,8 @@
 
 #include <chrono>
 
-#include <utils/NetUtils.h>
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 // Constants
 namespace {
@@ -162,7 +163,7 @@ int LedDeviceCololight::open()
 	if (ProviderUdp::open() == 0)
 	{
 		initDirectColorCmdTemplate();
-		
+
 		// Everything is OK, device is ready
 		_isDeviceReady = true;
 	}
@@ -233,7 +234,7 @@ bool LedDeviceCololight::getInfo()
 	}
 
 	Debug(_log, "#LEDs found [0x%x], [%u], distance [%d]", _ledBeadCount, _ledBeadCount, _distance);
-	
+
 	return true;
 }
 
@@ -502,7 +503,7 @@ bool LedDeviceCololight::readResponse(QByteArray& response)
 							if (leddevice_write().isDebugEnabled())
 							{
 								auto originalVerb = static_cast<quint8>(datagram.at(dataPartStart - 2) - 0x80);
-								qCDebug(leddevice_write) << "Cmd [0x" << QString::number(originalVerb, 16) << "], Data returned: [" << toHex(response) << "]";	
+								qCDebug(leddevice_write) << "Cmd [0x" << QString::number(originalVerb, 16) << "], Data returned: [" << toHex(response) << "]";
 							}
 						}
 						else

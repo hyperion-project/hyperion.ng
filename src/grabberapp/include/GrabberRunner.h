@@ -14,8 +14,10 @@
 #include <flatbufserver/FlatBufferConnection.h>
 #include <utils/ErrorManager.h>
 #include <utils/Logger.h>
-#include <utils/NetUtils.h>
 #include <utils/VideoMode.h>
+
+// mDNS net utils
+#include <mdns/MdnsNetUtils.h>
 
 #include "ScreenshotUtil.h"
 

@@ -1,4 +1,4 @@
-add_library(database
+add_library(database STATIC
 	${CMAKE_SOURCE_DIR}/include/db/AuthTable.h
 	${CMAKE_SOURCE_DIR}/include/db/DBManager.h
 	${CMAKE_SOURCE_DIR}/include/db/DBConfigManager.h
@@ -16,7 +16,9 @@ add_library(database
 )
 
 target_link_libraries(database
-	hyperion
-	hyperion-utils
-	Qt${QT_VERSION_MAJOR}::Sql
+	PUBLIC
+		hyperion-utils
+	PRIVATE
+		Qt${QT_VERSION_MAJOR}::Sql
+		Qt${QT_VERSION_MAJOR}::Network
 )

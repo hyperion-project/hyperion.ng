@@ -15,24 +15,24 @@
 #include "LedDevice_headers.h"
 
 // util
-#include <hyperion/Hyperion.h>
+#include <hyperion/IHyperion.h>
 #include <utils/JsonUtils.h>
 #include <utils/ThreadUtils.h>
 
 LedDeviceRegistry LedDeviceWrapper::_ledDeviceMap{};
 static std::once_flag initFlag;
 
-LedDeviceWrapper::LedDeviceWrapper(const QSharedPointer<Hyperion>& hyperionInstance)
-    : QObject()
-    , _log(nullptr)
-    , _hyperionWeak(hyperionInstance)
-    , _ledDevice(nullptr)
-    , _isEnabled(false)
-    , _isOn(false)
+LedDeviceWrapper::LedDeviceWrapper(const QSharedPointer<IHyperion>& hyperionInstance)
+	: QObject()
+	, _log(nullptr)
+	, _hyperionWeak(hyperionInstance)
+	, _ledDevice(nullptr)
+	, _isEnabled(false)
+	, _isOn(false)
 {
 	QString subComponent{"__"};
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		subComponent = hyperion->property("instance").toString();
@@ -67,18 +67,18 @@ bool LedDeviceWrapper::createLedDevice(const QJsonObject& config)
 
 	_ledDevice->moveToThread(_ledDeviceThread.get());
 
-	connect(_ledDeviceThread.get(), &QThread::finished, _ledDevice.get(), &QObject::deleteLater);
-	connect(_ledDeviceThread.get(), &QThread::started, _ledDevice.get(), &LedDevice::start);
-	connect(this, &LedDeviceWrapper::updateLeds, _ledDevice.get(), &LedDevice::updateLeds);
-	connect(this, &LedDeviceWrapper::switchOn, _ledDevice.get(), &LedDevice::switchOn);
-	connect(this, &LedDeviceWrapper::switchOff, _ledDevice.get(), &LedDevice::switchOff);
-	connect(this, &LedDeviceWrapper::enable, _ledDevice.get(), &LedDevice::enable);
-	connect(this, &LedDeviceWrapper::disable, _ledDevice.get(), &LedDevice::disable);
-	connect(this, &LedDeviceWrapper::stop, _ledDevice.get(), &LedDevice::stop);
+	connect(_ledDeviceThread.get(), &QThread::finished, _ledDevice.data(), &QObject::deleteLater);
+	connect(_ledDeviceThread.get(), &QThread::started, _ledDevice.data(), &LedDevice::start);
+	connect(this, &LedDeviceWrapper::updateLeds, _ledDevice.data(), &LedDevice::updateLeds);
+	connect(this, &LedDeviceWrapper::switchOn, _ledDevice.data(), &LedDevice::switchOn);
+	connect(this, &LedDeviceWrapper::switchOff, _ledDevice.data(), &LedDevice::switchOff);
+	connect(this, &LedDeviceWrapper::enable, _ledDevice.data(), &LedDevice::enable);
+	connect(this, &LedDeviceWrapper::disable, _ledDevice.data(), &LedDevice::disable);
+	connect(this, &LedDeviceWrapper::stop, _ledDevice.data(), &LedDevice::stop);
 
 	// Handle LED-device state changes
-	connect(_ledDevice.get(), &LedDevice::isEnabledChanged, this, &LedDeviceWrapper::onIsEnabledChanged);
-	connect(_ledDevice.get(), &LedDevice::isOnChanged, this, &LedDeviceWrapper::onIsOnChanged);
+	connect(_ledDevice.data(), &LedDevice::isEnabledChanged, this, &LedDeviceWrapper::onIsEnabledChanged);
+	connect(_ledDevice.data(), &LedDevice::isOnChanged, this, &LedDeviceWrapper::onIsOnChanged);
 
 	_ledDeviceThread->start();
 	return true;
@@ -102,7 +102,7 @@ void LedDeviceWrapper::handleComponentState(hyperion::Components component, bool
 
 void LedDeviceWrapper::onIsEnabledChanged(bool isEnabled)
 {
-	if (sender() != _ledDevice.get() || _ledDevice.isNull())
+	if (sender() != _ledDevice.data() || _ledDevice.isNull())
 	{
 		TRACK_SCOPE_SUBCOMPONENT_CATEGORY(leddevice_flow) << "Ignoring isEnabledChanged signal from unknown sender";
 		return;
@@ -116,7 +116,7 @@ void LedDeviceWrapper::onIsEnabledChanged(bool isEnabled)
 
 	TRACK_SCOPE_SUBCOMPONENT_CATEGORY(leddevice_flow) << "Device" << _ledDevice->getActiveDeviceType() << "changed to" << (isEnabled ? "enabled" : "disabled");
 
-	QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+	QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 	if (hyperion)
 	{
 		hyperion->setNewComponentState(hyperion::COMP_LEDDEVICE, isEnabled);
@@ -131,7 +131,7 @@ void LedDeviceWrapper::onIsEnabledChanged(bool isEnabled)
 
 void LedDeviceWrapper::onIsOnChanged(bool isOn)
 {
-	if (sender() != _ledDevice.get() || _ledDevice.isNull())
+	if (sender() != _ledDevice.data() || _ledDevice.isNull())
 	{
 		TRACK_SCOPE_SUBCOMPONENT_CATEGORY(leddevice_flow) << "Ignoring isOnChanged signal from unknown sender";
 		return;
@@ -148,7 +148,7 @@ void LedDeviceWrapper::onIsOnChanged(bool isOn)
 
 	if (_isOn)
 	{
-		QSharedPointer<Hyperion> const hyperion = _hyperionWeak.toStrongRef();
+		QSharedPointer<IHyperion> const hyperion = _hyperionWeak.toStrongRef();
 		if (hyperion)
 		{
 			hyperion->refreshUpdate();
@@ -162,11 +162,11 @@ void LedDeviceWrapper::stopDevice()
 
 	if (_ledDevice)
 	{
-		disconnect(this, &LedDeviceWrapper::updateLeds, _ledDevice.get(), &LedDevice::updateLeds);
-		disconnect(this, &LedDeviceWrapper::switchOff, _ledDevice.get(), &LedDevice::switchOff);
-		disconnect(this, &LedDeviceWrapper::disable, _ledDevice.get(), &LedDevice::disable);
-		disconnect(this, &LedDeviceWrapper::enable, _ledDevice.get(), &LedDevice::enable);
-		disconnect(this, &LedDeviceWrapper::switchOn, _ledDevice.get(), &LedDevice::switchOn);
+		disconnect(this, &LedDeviceWrapper::updateLeds, _ledDevice.data(), &LedDevice::updateLeds);
+		disconnect(this, &LedDeviceWrapper::switchOff, _ledDevice.data(), &LedDevice::switchOff);
+		disconnect(this, &LedDeviceWrapper::disable, _ledDevice.data(), &LedDevice::disable);
+		disconnect(this, &LedDeviceWrapper::enable, _ledDevice.data(), &LedDevice::enable);
+		disconnect(this, &LedDeviceWrapper::switchOn, _ledDevice.data(), &LedDevice::switchOn);
 	}
 
 	if (!safeShutdownThreadAndDeleteWorker(
@@ -194,28 +194,28 @@ void LedDeviceWrapper::stopDevice()
 QString LedDeviceWrapper::getActiveDeviceType() const
 {
 	QString value = nullptr;
-	QMetaObject::invokeMethod(_ledDevice.get(), "getActiveDeviceType", Q_RETURN_ARG(QString, value));
+	QMetaObject::invokeMethod(_ledDevice.data(), "getActiveDeviceType", Q_RETURN_ARG(QString, value));
 	return value;
 }
 
 int LedDeviceWrapper::getLedCount() const
 {
 	int count = 0;
-	QMetaObject::invokeMethod(_ledDevice.get(), "getLedCount", Qt::BlockingQueuedConnection, Q_RETURN_ARG(int, count));
+	QMetaObject::invokeMethod(_ledDevice.data(), "getLedCount", Qt::BlockingQueuedConnection, Q_RETURN_ARG(int, count));
 	return count;
 }
 
 QString LedDeviceWrapper::getColorOrder() const
 {
 	QString value;
-	QMetaObject::invokeMethod(_ledDevice.get(), "getColorOrder", Qt::BlockingQueuedConnection, Q_RETURN_ARG(QString, value));
+	QMetaObject::invokeMethod(_ledDevice.data(), "getColorOrder", Qt::BlockingQueuedConnection, Q_RETURN_ARG(QString, value));
 	return value;
 }
 
 int LedDeviceWrapper::getLatchTime() const
 {
 	int value = 0;
-	QMetaObject::invokeMethod(_ledDevice.get(), "getLatchTime", Qt::BlockingQueuedConnection, Q_RETURN_ARG(int, value));
+	QMetaObject::invokeMethod(_ledDevice.data(), "getLatchTime", Qt::BlockingQueuedConnection, Q_RETURN_ARG(int, value));
 	return value;
 }
 

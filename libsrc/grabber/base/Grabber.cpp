@@ -1,5 +1,5 @@
-#include <hyperion/Grabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/Grabber.h>
+#include <grabber/base/GrabberWrapper.h>
 
 const QJsonArray Grabber::DEFAULT_SUPPORTED_FPS_LIST = {{ 1, 5, 10, 15, 20, 25, 30, 40, 50, 60 }};
 

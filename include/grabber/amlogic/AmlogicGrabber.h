@@ -3,7 +3,7 @@
 // Utils includes
 #include <utils/ColorBgr.h>
 #include <utils/ColorRgba.h>
-#include <hyperion/Grabber.h>
+#include <grabber/base/Grabber.h>
 #include <grabber/framebuffer/FramebufferFrameGrabber.h>
 #include <grabber/drm/DRMFrameGrabber.h>
 

@@ -5,7 +5,6 @@
 
 #include <utils/Logger.h>
 #include <utils/Process.h>
-#include <hyperion/HyperionIManager.h>
 
 Q_LOGGING_CATEGORY(event_hyperion, "hyperion.event.hyperion");
 
@@ -18,20 +17,12 @@ EventHandler::EventHandler()
 	TRACK_SCOPE();
 	qRegisterMetaType<Event>("Event");
 	_log = Logger::getInstance("EVENTS");
-	if (auto mgrStrong = HyperionIManager::getInstanceWeak().toStrongRef())
-	{
-		QObject::connect(this, &EventHandler::signalEvent, mgrStrong.get(), &HyperionIManager::handleEvent);
-	}
 	Debug(_log, "Hyperion event handler created");
 }
 
 EventHandler::~EventHandler()
 {
 	TRACK_SCOPE();
-	if (auto mgrStrong = HyperionIManager::getInstanceWeak().toStrongRef())
-	{
-		QObject::disconnect(this, &EventHandler::signalEvent, mgrStrong.get(), &HyperionIManager::handleEvent);
-	}
 }
 
 QScopedPointer<EventHandler>& EventHandler::getInstance()

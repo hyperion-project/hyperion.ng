@@ -5,7 +5,7 @@
 
 // Hyperion-Qt includes
 #include <grabber/qt/QtGrabber.h>
-#include <hyperion/GrabberWrapper.h>
+#include <grabber/base/GrabberWrapper.h>
 
 class QtWrapper : public QObject
 {

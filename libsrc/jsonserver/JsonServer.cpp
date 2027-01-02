@@ -12,7 +12,7 @@
 #include <jsonserver/JsonServer.h>
 #include "JsonClientConnection.h"
 
-#include <utils/NetOrigin.h>
+#include <netutils/NetOrigin.h>
 
 // Constants
 namespace {
