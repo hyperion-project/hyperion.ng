@@ -2,8 +2,7 @@
 """Tests of bin/scripts/usbrgb_info.py with simulated controllers.
 
 Run with: python3 test/test_usbrgb_info.py
-Needs neither a controller nor hidapi. The replies of ASUS, Gigabyte and MSI are those of real
-boards, the ones of ASRock follow the documentation of OpenRGB.
+Needs neither a controller nor hidapi. The replies are those of real boards.
 """
 
 import contextlib
@@ -49,15 +48,15 @@ class FakeController:
 
 
 class Asrock(FakeController):
-    """ASRock LED Controller: addressable header 1 with 32 LEDs, no header 2."""
+    """ASRock LED Controller: an RGB header and three addressable ones, no on-board LEDs."""
 
-    ids = {"vendor_id": 0x26CE, "product_id": 0x01A2, "usage_page": 0xFF00, "usage": 1}
-    configs = {0x01: b"\xbf", 0x02: bytes([1, 1, 32, 0x1E, 1, 1, 1, 50]), 0x03: b"\x04"}
+    ids = {"vendor_id": 0x26CE, "product_id": 0x01A2, "usage_page": 1, "usage": 0}
+    configs = {0x01: b"\x8d", 0x02: bytes([1, 1, 80, 80, 5, 7, 13, 80]), 0x03: b"\xdd"}
 
     def output(self, packet):
         _, command, _, item = packet[:4]
-        value = self.configs[item] if command == 0x14 else bytes([4, 0x10, 0x20, 0x30, 0xE0])
-        return (bytes([0, command, 0, item]) + value).ljust(64, b"\0")
+        value = self.configs[item] if command == 0x14 else bytes.fromhex("0e0000ff80ff00")
+        return (bytes([0, 0, 0, item]) + value).ljust(64, b"\0")
 
 
 class Asus(FakeController):
@@ -206,14 +205,15 @@ class UsbRgbInfoTest(unittest.TestCase):
         return output
 
     def test_asrock(self):
-        """Zones, with a missing header."""
+        """Zones, some of them missing."""
         self.add(Asrock())
         self.assert_report(
             "26ce:01a2 ASRock",
-            "zone 2, addressable header 1: size 32, RGSWAP on, mode 04, color 102030, speed e0",
-            "zone 3, addressable header 2: not present",
+            "zone 1, RGB header 2: not present",
+            "zone 2, addressable header 1: size 80, RGSWAP on, mode 0e, color 0000ff, speed 80, "
+            "brightness ff, not synchronized",
             "zone 6, PCB: not present",
-            "zone 7, addressable header 3 / audio: size 50, RGSWAP off")
+            "zone 7, addressable header 3 / audio: size 80, RGSWAP on")
         self.assertEqual({packet[1] for packet in self.sent}, {0x11, 0x14})
         self.assertEqual({len(packet) for packet in self.sent}, {65})
 
@@ -289,7 +289,7 @@ class UsbRgbInfoTest(unittest.TestCase):
             "ERROR: open failed. No access rights",
             "ERROR: information (60): 1 bytes instead of 64",
             "ERROR: settings (52): read error",
-            "zone 2, addressable header 1: size 32", code=1)
+            "zone 2, addressable header 1: size 80", code=1)
 
     def test_only_lighting_controllers_are_read(self):
         """Other devices of the vendors are listed, those of others not even that."""

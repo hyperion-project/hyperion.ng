@@ -24,6 +24,9 @@ protected:
 private:
 	bool request(std::initializer_list<uint8_t> bytes, Report& reply, const char* what);
 	bool writeConfig(uint8_t config, const Report& values, const char* what);
+	/// Mode, colors, speed, brightness and synchronization of the header's zone
+	bool readZone(Report& state);
+	bool writeZone(const Report& state, const char* what);
 	bool isPresent(int zone) const;
 	uint8_t zone() const;
 
@@ -32,7 +35,7 @@ private:
 	Report _zoneSizes;
 	uint8_t _rgSwap = 0;
 	uint8_t _presentZones = 0;
-	/// Mode, the three color bytes and the speed of the zone before start()
+	/// State of the header's zone before start(), as from readZone()
 	Report _savedZone;
 };
 
